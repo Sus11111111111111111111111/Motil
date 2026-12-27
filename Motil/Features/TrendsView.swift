@@ -184,6 +184,7 @@ private struct FormChart: View {
                 }
             }
             .chartXScale(domain: dateDomain(days))
+            .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
             .chartYScale(domain: 0.5...7.5)
             .chartYAxis {
                 AxisMarks(values: [1, 4, 7]) { mark in
@@ -263,6 +264,7 @@ private struct MetricChart: View {
                 }
             }
             .chartXScale(domain: dateDomain(days))
+            .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
             .chartYScale(domain: 0...max(1, top))
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
             .chartXSelection(value: $touched)

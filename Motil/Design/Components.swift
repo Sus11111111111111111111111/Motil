@@ -72,10 +72,11 @@ struct Ring<Center: View>: View {
                 .trim(from: 0, to: min(1, max(0, progress)))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                // Only the ring moves. Animating the center makes changing digits ghost.
+                .animation(.easeOut(duration: 0.5), value: progress)
             center
         }
         .padding(lineWidth / 2)
-        .animation(.easeOut(duration: 0.5), value: progress)
     }
 }
 

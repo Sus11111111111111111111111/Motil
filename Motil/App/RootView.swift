@@ -7,6 +7,20 @@ struct RootView: View {
     @State private var tab = RootView.initialTab
 
     var body: some View {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "screen") {
+        case "medicines": OnboardingView()
+        case "settings": SettingsView()
+        case "condition":
+            if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
+        default: main
+        }
+        #else
+        main
+        #endif
+    }
+
+    @ViewBuilder private var main: some View {
         if store.data.profile.onboarded {
             TabView(selection: $tab) {
                 TodayView(openCare: { tab = .care }, openFood: { tab = .food })

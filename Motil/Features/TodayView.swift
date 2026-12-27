@@ -119,8 +119,11 @@ struct ForecastCard: View {
                             .frame(width: 110, height: 76)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(forecast.headline).font(.title3.weight(.semibold))
-                            Text("Around type \(forecast.form.rawValue) · \(forecast.confidence.rawValue.lowercased()) confidence")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                            Group {
+                                Text("Around type \(forecast.form.rawValue)")
+                                Text("\(forecast.confidence.rawValue) confidence")
+                            }
+                            .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                     if !forecast.residues.isEmpty {

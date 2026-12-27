@@ -13,7 +13,7 @@ xcodebuild -project Motil.xcodeproj -scheme Motil -configuration Debug -destinat
 xcrun simctl install "$DEVICE" build/derived-sim/Build/Products/Debug-iphonesimulator/Motil.app
 for MODE in light dark; do
   xcrun simctl ui "$DEVICE" appearance $MODE
-  for SCREEN in today food trends care session log result; do
+  for SCREEN in today food trends care session log result condition medicines settings; do
     xcrun simctl terminate "$DEVICE" app.motil.ios 2>/dev/null || true
     xcrun simctl launch "$DEVICE" app.motil.ios -sample YES -screen $SCREEN
     sleep 4

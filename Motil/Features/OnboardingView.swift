@@ -35,6 +35,11 @@ struct OnboardingView: View {
             .padding(24)
         }
         .background(Theme.canvas.ignoresSafeArea())
+        #if DEBUG
+        .onAppear {
+            if UserDefaults.standard.string(forKey: "screen") == "medicines" { picked = ["hemorrhoids"]; pickedMeds = ["povidone"]; step = .medicines }
+        }
+        #endif
     }
 
     private var orderedPicks: [String] { ConditionLibrary.all.map(\.id).filter(picked.contains) }
