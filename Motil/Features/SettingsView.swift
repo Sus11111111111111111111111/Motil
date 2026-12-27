@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var exportURL: URL?
     @State private var confirmErase = false
     @State private var notificationsAllowed = true
+    @State private var alarmRefused = false
 
     var body: some View {
         NavigationStack {
@@ -22,10 +23,14 @@ struct SettingsView: View {
                 }
                 Section {
                     TimeLimitSteppers(nudge: field(\.nudgeMinutes), limit: field(\.limitMinutes))
+                    Toggle("Loud alarm at the limit", isOn: Binding(
+                        get: { store.data.profile.limitAlarm == true && AlarmService.isAvailable },
+                        set: { on in Task { await setAlarm(on) } }))
+                        .disabled(!AlarmService.isAvailable)
                 } header: {
                     Text("Toilet timer")
                 } footer: {
-                    Text("Colorectal surgeons suggest about 5 minutes, and no more than 10.")
+                    Text("Colorectal surgeons suggest about 5 minutes, and no more than 10. \(alarmNote)")
                 }
                 Section {
                     Toggle("Daily check-in reminder", isOn: field(\.remindersOn))
@@ -80,6 +85,18 @@ struct SettingsView: View {
 
     private func field<Value>(_ path: WritableKeyPath<Profile, Value>) -> Binding<Value> {
         Binding(get: { store.data.profile[keyPath: path] }, set: { new in store.updateProfile { $0[keyPath: path] = new } })
+    }
+
+    private var alarmNote: String {
+        if !AlarmService.isAvailable { return "The loud alarm needs iOS 26 or later." }
+        if alarmRefused { return "Alarms are turned off for Motil. Allow them in the Settings app, then try again." }
+        return "The alarm rings out loud even in silent mode or a Focus, so think about where you'll be."
+    }
+
+    private func setAlarm(_ on: Bool) async {
+        let allowed = on ? await AlarmService.requestPermission() : false
+        alarmRefused = on && !allowed
+        store.updateProfile { $0.limitAlarm = allowed }
     }
 
     private func allowNotifications() async {

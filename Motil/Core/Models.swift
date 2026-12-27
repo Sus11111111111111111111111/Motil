@@ -293,6 +293,8 @@ struct Profile: Codable, Equatable {
     var nudgeMinutes = 5
     /// Minutes until the firm alert.
     var limitMinutes = 10
+    /// Ring an alarm at the limit. Optional so data saved before this setting existed still loads.
+    var limitAlarm: Bool?
     var waterGoal: Double = 2000
     var remindersOn = true
     var reminderTime = ClockTime(hour: 20, minute: 30)

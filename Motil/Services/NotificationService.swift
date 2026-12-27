@@ -27,14 +27,22 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     // MARK: Session timer
 
     /// Scheduled up front, so the alerts arrive even if the app is closed or the phone is locked.
-    func startSession(nudge: Int, limit: Int) async {
+    func startSession(nudge: Int, limit: Int, alarm: Bool) async {
         endSession()
         let mine = generation
+        var alarmSet = false
+        if alarm {
+            alarmSet = await AlarmService.scheduleLimit(at: Date().addingTimeInterval(TimeInterval(limit * 60)))
+            if mine != generation { AlarmService.cancelLimit(); return }
+        }
         guard await requestPermission() else { return }
         if nudge < limit {
             await add("session-nudge", "\(nudge) minutes", "Time to start wrapping up.", after: nudge)
         }
-        await add("session-limit", "\(limit) minutes. Time to get up", "Long sits put pressure on the veins. You can always try again later.", after: limit)
+        // The alarm replaces this one. If it couldn't be set, the notification still comes.
+        if !alarmSet {
+            await add("session-limit", "\(limit) minutes. Time to get up", "Long sits put pressure on the veins. You can always try again later.", after: limit)
+        }
         for i in 1...4 {
             await add("session-over-\(i)", "Still sitting? \(limit + i * 5) minutes", "Stand up, stretch and end your session.", after: limit + i * 5)
         }
@@ -43,6 +51,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     func endSession() {
         generation += 1
+        AlarmService.cancelLimit()
         center.removePendingNotificationRequests(withIdentifiers: sessionIDs)
         center.removeDeliveredNotifications(withIdentifiers: sessionIDs)
     }

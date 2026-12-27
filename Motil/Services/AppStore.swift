@@ -70,7 +70,7 @@ final class AppStore {
         flow = .session
         guard storage != nil else { return } // Sample mode never asks for permission.
         let profile = data.profile
-        Task { await notifications.startSession(nudge: profile.nudgeMinutes, limit: profile.limitMinutes) }
+        Task { await notifications.startSession(nudge: profile.nudgeMinutes, limit: profile.limitMinutes, alarm: profile.limitAlarm == true) }
     }
 
     func cancelSession() {

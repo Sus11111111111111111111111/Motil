@@ -7,7 +7,7 @@ An iPhone app (iOS 17+) for tracking digestion, stool and anal health. SwiftUI, 
 An iPhone app can only be compiled with Apple's Xcode, so pick one:
 
 - **GitHub:** push this folder to a repository. The *Build IPA* workflow runs by itself and attaches `Motil-ipa` and `screenshots` to the run.
-- **A Mac:** run `./scripts/build-ipa.sh`. The file lands in `build/Motil.ipa`. Needs Xcode 16 or later.
+- **A Mac:** run `./scripts/build-ipa.sh`. The file lands in `build/Motil.ipa`. Needs Xcode 26 or later.
 - **Straight to your phone:** open `Motil.xcodeproj`, choose your team under *Signing & Capabilities*, change the bundle identifier to your own, connect your iPhone and press Run.
 
 The IPA isn't signed for a device. A signing tool such as Sideloadly or AltStore can sign it with your Apple Account as it installs. Apps signed with a free account stop opening after 7 days and need re-signing. If the HealthKit permission is lost in signing, everything except heart rate still works.

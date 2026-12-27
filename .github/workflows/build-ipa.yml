@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   test:
     runs-on: macos-15
@@ -34,9 +36,8 @@ jobs:
           path: build/screenshots
   # Keeps one draft release up to date with the newest build. Drafts are visible only to people who can push.
   draft:
-    needs: [test, ipa, screenshots]
-    # Missing screenshots shouldn't hold back a good IPA.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.ipa.result == 'success' }}
+    needs: [test, ipa]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -47,9 +48,25 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: out
+          name: Motil-ipa
       - run: |
-          files=(out/Motil-ipa/Motil.ipa)
-          if [ -d out/screenshots ]; then (cd out/screenshots && zip -qr ../screenshots.zip .); files+=(out/screenshots.zip); fi
           gh release view build >/dev/null 2>&1 || gh release create build --draft --title "Latest build" --notes "Built automatically. Sign the IPA while installing it."
-          gh release upload build "${files[@]}" --clobber
+          gh release upload build Motil.ipa --clobber
+  # Separate, so slow or missing screenshots never hold back a good IPA.
+  draft-screenshots:
+    needs: [draft, screenshots]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+      - run: |
+          (cd shots && zip -qr ../screenshots.zip .)
+          gh release upload build screenshots.zip --clobber

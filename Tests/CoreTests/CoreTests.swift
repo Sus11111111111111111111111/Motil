@@ -65,6 +65,17 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(d.courseNotice(d.medications[0], now: now, calendar: cal))
     }
 
+    func testDataSavedBeforeTheAlarmSettingStillLoads() throws {
+        var d = AppData(); d.profile.limitAlarm = true; d.profile.age = 41
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(d)) as! [String: Any]
+        var profile = json["profile"] as! [String: Any]
+        XCTAssertNotNil(profile.removeValue(forKey: "limitAlarm"))
+        json["profile"] = profile
+        let old = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.profile.age, 41)
+        XCTAssertNil(old.profile.limitAlarm)
+    }
+
     // MARK: Forecast
 
     func testNoDataGivesTypicalBrownLowConfidence() {
