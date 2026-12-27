@@ -1,0 +1,249 @@
+import Foundation
+import Observation
+
+/// The single source of truth. Every change is written to disk straight away.
+@MainActor
+@Observable
+final class AppStore {
+    enum Flow: Equatable {
+        case session
+        case log(StoolLog, isNew: Bool)
+        case result(UUID)
+    }
+
+    private(set) var data = AppData()
+    /// The full-screen timer, log and result steps. Nil when none is showing.
+    var flow: Flow?
+    var notice: String?
+
+    @ObservationIgnored private let storage: Storage?
+    @ObservationIgnored private var canSave = false
+    @ObservationIgnored let health = HealthService()
+    @ObservationIgnored let notifications = NotificationService()
+
+    init(storage: Storage? = .standard) {
+        self.storage = storage
+        load()
+    }
+
+    /// For the sample-data mode used by screenshots. Nothing is written to disk.
+    init(sample: AppData) {
+        storage = nil
+        data = sample
+    }
+
+    private func load() {
+        guard let storage else { return }
+        switch storage.load() {
+        case .empty:
+            canSave = true
+        case .loaded(let saved):
+            data = saved
+            canSave = true
+        case .recovered:
+            canSave = true
+            notice = "Your saved data couldn't be read, so Motil started fresh. The old file was kept on this device."
+        case .unavailable:
+            canSave = false
+        }
+        if data.activeSession != nil { flow = .session }
+    }
+
+    private func change(_ edit: (inout AppData) -> Void) {
+        edit(&data)
+        guard let storage, canSave else { return }
+        do { try storage.save(data) } catch {
+            notice = "Your last change couldn't be saved. Check that your iPhone has free space."
+        }
+    }
+
+    func becameActive() async {
+        if storage != nil && !canSave { load() }
+        await notifications.refresh(data)
+        await fillMissingHeartRates()
+    }
+
+    // MARK: Session
+
+    func startSession() {
+        change { $0.activeSession = ActiveSession(start: Date()) }
+        flow = .session
+        guard storage != nil else { return } // Sample mode never asks for permission.
+        let profile = data.profile
+        Task { await notifications.startSession(nudge: profile.nudgeMinutes, limit: profile.limitMinutes) }
+    }
+
+    func cancelSession() {
+        change { $0.activeSession = nil }
+        notifications.endSession()
+        flow = nil
+    }
+
+    func finishSession() {
+        guard let start = data.activeSession?.start else { flow = nil; return }
+        let end = Date()
+        // Starts at a neutral type 4, never at the forecast, so the app can't steer the answer.
+        let draft = StoolLog(date: end, duration: max(0, end.timeIntervalSince(start)))
+        notifications.endSession()
+        // The session stays saved until the log is, so closing the app here loses nothing.
+        flow = .log(draft, isNew: true)
+    }
+
+    func newManualLog() {
+        flow = .log(StoolLog(date: Date()), isNew: true)
+    }
+
+    // MARK: Logs
+
+    func save(_ log: StoolLog, isNew: Bool) {
+        var log = log
+        if isNew {
+            log.expectedForm = Forecaster.forecast(data, now: log.date).expected
+        }
+        change { data in
+            if let i = data.stools.firstIndex(where: { $0.id == log.id }) { data.stools[i] = log } else { data.stools.append(log) }
+            if isNew { data.activeSession = nil }
+        }
+        flow = isNew ? .result(log.id) : nil
+        Task {
+            await notifications.refresh(data)
+            await fillMissingHeartRates()
+        }
+    }
+
+    func deleteStool(_ id: UUID) { change { $0.stools.removeAll { $0.id == id } } }
+
+    func checkIn() {
+        change { $0.checkIns.append(CheckIn(date: Date())) }
+        Task { await notifications.refresh(data) }
+    }
+
+    func addFood(_ food: Food, servings: Double, date: Date) {
+        change { $0.foods.append(FoodLog(date: date, foodID: food.id, servings: servings)) }
+        Task { await notifications.refresh(data) }
+    }
+
+    func addCustomFood(_ food: Food) { change { $0.customFoods.append(food) } }
+    func deleteFood(_ id: UUID) { change { $0.foods.removeAll { $0.id == id } } }
+    func addWater(_ ml: Double) { change { $0.water.append(WaterLog(date: Date(), milliliters: ml)) } }
+
+    func undoWater() {
+        change { data in
+            if let i = data.water.lastIndex(where: { Calendar.current.isDateInToday($0.date) }) { data.water.remove(at: i) }
+        }
+    }
+
+    func dismiss(_ alert: HealthAlert) { change { $0.dismissedAlerts.append(alert.id) } }
+
+    // MARK: Care
+
+    func save(_ condition: UserCondition) {
+        change { data in
+            if let i = data.conditions.firstIndex(where: { $0.id == condition.id }) { data.conditions[i] = condition } else { data.conditions.append(condition) }
+        }
+    }
+
+    func deleteCondition(_ id: UUID) { change { $0.conditions.removeAll { $0.id == id } } }
+
+    func save(_ medication: UserMedication) {
+        change { data in
+            if let i = data.medications.firstIndex(where: { $0.id == medication.id }) { data.medications[i] = medication } else { data.medications.append(medication) }
+        }
+        Task {
+            if !medication.times.isEmpty { await notifications.requestPermission() }
+            await notifications.refresh(data)
+        }
+    }
+
+    func deleteMedication(_ id: UUID) {
+        change { data in
+            data.medications.removeAll { $0.id == id }
+            data.doses.removeAll { $0.medicationID == id }
+        }
+        Task { await notifications.refresh(data) }
+    }
+
+    func toggleDose(_ med: UserMedication, slot: ClockTime?) {
+        change { data in
+            if let slot, let i = data.doses.firstIndex(where: {
+                $0.medicationID == med.id && $0.slot == slot.key && Calendar.current.isDateInToday($0.date)
+            }) {
+                data.doses.remove(at: i)
+            } else {
+                data.doses.append(DoseLog(date: Date(), medicationID: med.id, slot: slot?.key))
+            }
+        }
+    }
+
+    func isTicked(_ task: CareTask) -> Bool { data.planTicks.contains(PlanTick(day: Day.key(Date()), taskID: task.id)) }
+
+    func toggleTask(_ task: CareTask) {
+        let tick = PlanTick(day: Day.key(Date()), taskID: task.id)
+        change { data in
+            if let i = data.planTicks.firstIndex(of: tick) { data.planTicks.remove(at: i) } else { data.planTicks.append(tick) }
+        }
+    }
+
+    // MARK: Profile
+
+    func updateProfile(_ edit: (inout Profile) -> Void) {
+        change { edit(&$0.profile) }
+        Task { await notifications.refresh(data) }
+    }
+
+    func finishOnboarding(profile: Profile, conditionIDs: [String]) {
+        change { data in
+            data.profile = profile
+            data.profile.onboarded = true
+            data.conditions = conditionIDs.map { UserCondition(conditionID: $0, startDate: Date()) }
+        }
+        Task { await notifications.refresh(data) }
+    }
+
+    func eraseEverything() {
+        change { $0 = AppData() }
+        try? FileManager.default.removeItem(at: Export.fileURL)
+        notifications.endSession()
+        flow = nil
+        Task { await notifications.refresh(data) }
+    }
+
+    // MARK: Derived
+
+    func forecast() -> StoolForecast { Forecaster.forecast(data) }
+    var alerts: [HealthAlert] { AlertEngine.alerts(data) }
+    var streak: Streak { Streak.compute(data) }
+
+    /// Care tasks for every active condition, without repeats.
+    var planTasks: [CareTask] {
+        var seen = Set<String>()
+        return data.activeConditions
+            .flatMap { ConditionLibrary.info(for: $0).tasks }
+            .filter { seen.insert($0).inserted }
+            .compactMap { CareTasks.byID[$0] }
+    }
+
+    // MARK: Apple Health
+
+    func connectHealth() async {
+        let ok = await health.requestAccess()
+        updateProfile { $0.healthOn = ok }
+        if ok { await fillMissingHeartRates() }
+        else { notice = "Apple Health isn't available in this copy of the app. Everything else works without it." }
+    }
+
+    /// Watch readings can reach the phone late, so recent sessions are checked again each time the app opens.
+    func fillMissingHeartRates() async {
+        guard data.profile.healthOn else { return }
+        let recent = data.stools.filter { $0.duration != nil && Date().timeIntervalSince($0.date) < 2 * 86400 }
+        for log in recent {
+            guard let end = log.duration, end < 2 * 3600 else { continue }
+            guard let summary = await health.heartSummary(from: log.start, to: log.date) else { continue }
+            if summary.sampleCount > (log.heart?.sampleCount ?? 0) {
+                change { data in
+                    if let i = data.stools.firstIndex(where: { $0.id == log.id }) { data.stools[i].heart = summary }
+                }
+            }
+        }
+    }
+}

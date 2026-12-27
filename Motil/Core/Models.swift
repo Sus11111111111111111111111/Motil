@@ -1,0 +1,342 @@
+import Foundation
+
+// MARK: - Stool
+
+/// Bristol Stool Form Scale, from separate hard lumps (1) to entirely liquid (7).
+enum StoolForm: Int, Codable, CaseIterable, Identifiable {
+    case hardLumps = 1, lumpy, cracked, smooth, softBlobs, mushy, liquid
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .hardLumps: return "Hard lumps"
+        case .lumpy: return "Lumpy log"
+        case .cracked: return "Cracked log"
+        case .smooth: return "Smooth and soft"
+        case .softBlobs: return "Soft blobs"
+        case .mushy: return "Mushy"
+        case .liquid: return "Fully liquid"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .hardLumps: return "Separate pellets, like nuts. Hard to pass."
+        case .lumpy: return "Log-shaped but lumpy."
+        case .cracked: return "Log-shaped with cracks on the surface."
+        case .smooth: return "Like a snake, smooth and soft."
+        case .softBlobs: return "Soft pieces with clear edges."
+        case .mushy: return "Fluffy pieces with ragged edges."
+        case .liquid: return "Watery, no solid pieces."
+        }
+    }
+
+    var meaning: String {
+        switch self {
+        case .hardLumps, .lumpy: return "Slow transit. This leans towards constipation."
+        case .cracked, .smooth: return "Typical, comfortable range."
+        case .softBlobs: return "On the loose side."
+        case .mushy, .liquid: return "Fast transit. This leans towards diarrhea."
+        }
+    }
+
+    var isHard: Bool { rawValue <= 2 }
+    var isTypical: Bool { self == .cracked || self == .smooth }
+    var isLoose: Bool { rawValue >= 6 }
+
+    static func nearest(to value: Double) -> StoolForm {
+        StoolForm(rawValue: Int(min(7, max(1, value)).rounded())) ?? .smooth
+    }
+}
+
+enum StoolColor: String, Codable, CaseIterable, Identifiable {
+    case brown, darkBrown, green, yellow, orange, red, black, pale
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .brown: return "Brown"
+        case .darkBrown: return "Dark brown"
+        case .green: return "Green"
+        case .yellow: return "Yellow"
+        case .orange: return "Orange"
+        case .red: return "Red"
+        case .black: return "Black"
+        case .pale: return "Pale or clay"
+        }
+    }
+
+    var meaning: String {
+        switch self {
+        case .brown, .darkBrown:
+            return "Typical. Bile pigments turn brown as they travel through the gut."
+        case .green:
+            return "Usually harmless: leafy greens, green coloring, iron, or food moving through quickly."
+        case .yellow:
+            return "Can follow yellow foods or fast transit. Greasy, foul-smelling yellow stool can mean fat isn't being absorbed."
+        case .orange:
+            return "Often from carrots, sweet potato or orange coloring."
+        case .red:
+            return "Can come from beets, tomato or red coloring, but also from bleeding. Don't assume it is food or hemorrhoids."
+        case .black:
+            return "Iron, bismuth and black licorice can do this. Black, sticky, tarry stool can be bleeding higher in the gut."
+        case .pale:
+            return "Can mean too little bile is reaching the stool. Worth medical advice, especially if it repeats."
+        }
+    }
+}
+
+enum Bleeding: String, Codable, CaseIterable, Identifiable {
+    case none, onPaper, inBowl, mixedIn
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: return "None"
+        case .onPaper: return "On paper"
+        case .inBowl: return "In the bowl"
+        case .mixedIn: return "Mixed in stool"
+        }
+    }
+}
+
+/// Symptoms that change how urgent something is.
+enum WarningSign: String, Codable, CaseIterable, Identifiable {
+    case fever, dizzy, severeBellyPain, vomiting, cannotPassGas
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .fever: return "Fever"
+        case .dizzy: return "Dizzy or faint"
+        case .severeBellyPain: return "Severe belly pain"
+        case .vomiting: return "Vomiting"
+        case .cannotPassGas: return "Can't pass gas"
+        }
+    }
+}
+
+/// Food parts that commonly survive digestion and can be recognised.
+enum Residue: String, Codable, CaseIterable, Identifiable {
+    case corn, popcorn, nuts, seeds, leafyGreens, tomatoSkin, pepperSkin, beans, grains, berrySeeds, mushrooms, carrot, fruitSkin
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .corn: return "Corn"
+        case .popcorn: return "Popcorn hulls"
+        case .nuts: return "Nut pieces"
+        case .seeds: return "Seeds"
+        case .leafyGreens: return "Leafy greens"
+        case .tomatoSkin: return "Tomato skin"
+        case .pepperSkin: return "Pepper skin"
+        case .beans: return "Bean skins"
+        case .grains: return "Whole grains"
+        case .berrySeeds: return "Berry seeds"
+        case .mushrooms: return "Mushroom"
+        case .carrot: return "Carrot"
+        case .fruitSkin: return "Fruit skin"
+        }
+    }
+
+    var why: String {
+        switch self {
+        case .corn: return "The kernel's shell is cellulose, which people have no enzyme to break down."
+        case .popcorn: return "The hull is tough plant fiber. It can feel scratchy on the way out."
+        case .nuts: return "Pieces that aren't chewed finely keep their fiber walls and pass through whole."
+        case .seeds: return "Seed coats are built to survive digestion."
+        case .leafyGreens: return "Stems and leaves are mostly cellulose."
+        case .tomatoSkin, .pepperSkin, .fruitSkin: return "Skins are thin sheets of plant fiber that peel off and stay intact."
+        case .beans: return "The inside digests well, the skin often doesn't."
+        case .grains: return "The bran layer is insoluble fiber."
+        case .berrySeeds: return "Tiny seeds pass through unchanged."
+        case .mushrooms: return "Mushroom cell walls contain chitin, which digests poorly."
+        case .carrot: return "Raw, coarsely chewed pieces can pass through intact."
+        }
+    }
+}
+
+struct HeartSummary: Codable, Equatable {
+    var baseline: Double
+    var peak: Double
+    var average: Double
+    var sampleCount: Int
+
+    var rise: Double { baseline > 0 ? max(0, (peak - baseline) / baseline) : 0 }
+}
+
+struct StoolLog: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// When the session ended.
+    var date: Date
+    /// Seconds on the toilet. Nil when added by hand without a timer.
+    var duration: TimeInterval?
+    /// False when the person sat down but nothing came.
+    var passed = true
+    var form: StoolForm = .smooth
+    var color: StoolColor = .brown
+    /// 0 (none) to 10.
+    var pain = 0
+    /// 0 (effortless) to 10, as reported by the person.
+    var effort = 0
+    var bleeding: Bleeding = .none
+    var warningSigns: [WarningSign] = []
+    var residues: [Residue] = []
+    var mucus = false
+    var incomplete = false
+    var urgent = false
+    var note = ""
+    var heart: HeartSummary?
+    /// What the forecast said just before this was logged.
+    var expectedForm: Double?
+
+    var start: Date { date.addingTimeInterval(-(duration ?? 0)) }
+    var minutes: Double? { duration.map { $0 / 60 } }
+}
+
+// MARK: - Food
+
+struct FoodLog: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var date: Date
+    var foodID: String
+    var servings: Double = 1
+}
+
+struct WaterLog: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var date: Date
+    var milliliters: Double
+}
+
+// MARK: - Care
+
+struct UserCondition: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// Key into `ConditionLibrary`, or "other".
+    var conditionID: String
+    var customName: String?
+    /// When this episode, treatment or operation started.
+    var startDate: Date
+    /// A date given by the person's own clinician. Always wins over the app's range.
+    var clinicianDate: Date?
+    var resolvedDate: Date?
+
+    var isActive: Bool { resolvedDate == nil }
+}
+
+struct ClockTime: Codable, Equatable, Hashable, Comparable {
+    var hour: Int
+    var minute: Int
+    static func < (a: ClockTime, b: ClockTime) -> Bool { (a.hour, a.minute) < (b.hour, b.minute) }
+    var key: String { String(format: "%02d:%02d", hour, minute) }
+}
+
+struct UserMedication: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// Key into `MedicationLibrary`, or "other".
+    var medicationID: String
+    var name: String
+    /// Free text copied from the person's own label or prescription.
+    var instructions: String = ""
+    var times: [ClockTime] = []
+    var startDate: Date
+    /// Length of the course, if the label or prescriber gave one.
+    var courseDays: Int?
+    var stoppedDate: Date?
+
+    var isActive: Bool { stoppedDate == nil }
+}
+
+struct DoseLog: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var date: Date
+    var medicationID: UUID
+    /// Which scheduled time this covers. Nil for as-needed doses.
+    var slot: String?
+}
+
+struct PlanTick: Codable, Equatable, Hashable {
+    /// "yyyy-MM-dd"
+    var day: String
+    var taskID: String
+}
+
+/// A quick "nothing today" check-in so quiet days keep the streak alive.
+struct CheckIn: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var date: Date
+}
+
+// MARK: - Profile
+
+enum FiberGroup: String, Codable, CaseIterable, Identifiable {
+    case women, men, unspecified
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .women: return "Female"
+        case .men: return "Male"
+        case .unspecified: return "Prefer not to say"
+        }
+    }
+}
+
+struct Profile: Codable, Equatable {
+    var name = ""
+    var age = 30
+    var fiberGroup: FiberGroup = .unspecified
+    var onboarded = false
+    /// Minutes until the first gentle nudge.
+    var nudgeMinutes = 5
+    /// Minutes until the firm alert.
+    var limitMinutes = 10
+    var waterGoal: Double = 2000
+    var remindersOn = true
+    var reminderTime = ClockTime(hour: 20, minute: 30)
+    var healthOn = false
+
+    /// US Dietary Guidelines adequate intakes, which run from 22 to 34 g for adults.
+    var fiberGoal: Double {
+        switch fiberGroup {
+        case .women: return age <= 30 ? 28 : (age <= 50 ? 25 : 22)
+        case .men: return age <= 30 ? 34 : (age <= 50 ? 31 : 28)
+        case .unspecified: return 28
+        }
+    }
+}
+
+struct ActiveSession: Codable, Equatable {
+    var start: Date
+}
+
+/// Everything the app stores. Saved as one encrypted-at-rest JSON file on the device.
+struct AppData: Codable, Equatable {
+    var version = 1
+    var profile = Profile()
+    var stools: [StoolLog] = []
+    var foods: [FoodLog] = []
+    var water: [WaterLog] = []
+    var customFoods: [Food] = []
+    var conditions: [UserCondition] = []
+    var medications: [UserMedication] = []
+    var doses: [DoseLog] = []
+    var planTicks: [PlanTick] = []
+    var checkIns: [CheckIn] = []
+    var activeSession: ActiveSession?
+    var dismissedAlerts: [String] = []
+}
+
+extension AppData {
+    func food(_ id: String) -> Food? {
+        FoodLibrary.byID[id] ?? customFoods.first { $0.id == id }
+    }
+
+    var activeConditions: [UserCondition] { conditions.filter(\.isActive) }
+    var activeMedications: [UserMedication] { medications.filter(\.isActive) }
+    func hasCondition(_ ids: String...) -> Bool {
+        activeConditions.contains { ids.contains($0.conditionID) }
+    }
+}
