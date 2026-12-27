@@ -282,6 +282,7 @@ struct ConditionView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
+    @State private var addingMedicine = false
     var conditionID: UUID
 
     var body: some View {
@@ -293,6 +294,14 @@ struct ConditionView: View {
                 RecoveryCard(condition: condition, status: status)
                 timeline(condition, info, status)
                 StagesCard(condition: condition, setbacks: status.setbacks)
+                SectionTitle(text: "Medicines")
+                Card {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Using a cream, antiseptic or other medicine for this? Add it to get directions, warnings and reminders.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Button("Add medicine") { addingMedicine = true }.buttonStyle(QuietButtonStyle())
+                    }
+                }
                 SectionTitle(text: "See a doctor if")
                 Card { BulletList(items: info.seeDoctor, symbol: "stethoscope", tint: Theme.bad) }
                 if !info.sources.isEmpty {
@@ -312,6 +321,7 @@ struct ConditionView: View {
         }
         .navigationTitle(store.data.conditions.first { $0.id == conditionID }?.displayName ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $addingMedicine) { MedicationEditView(existing: nil) }
         .confirmationDialog("Remove this condition?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { dismiss(); store.deleteCondition(conditionID) }
         } message: {
@@ -482,8 +492,11 @@ struct MedicationEditView: View {
                         if !suggested.isEmpty {
                             Section("Common for you") { ForEach(suggested) { Text($0.name).tag($0.id) } }
                         }
-                        Section("All") {
-                            ForEach(MedicationLibrary.all.filter { !suggested.contains($0) }) { Text($0.name).tag($0.id) }
+                        Section("Creams and antiseptics") {
+                            ForEach(MedicationLibrary.all.filter { !suggested.contains($0) && MedicationLibrary.topical.contains($0.id) }) { Text($0.name).tag($0.id) }
+                        }
+                        Section("Medicines you take") {
+                            ForEach(MedicationLibrary.all.filter { !suggested.contains($0) && !MedicationLibrary.topical.contains($0.id) }) { Text($0.name).tag($0.id) }
                         }
                         Text("Something else").tag("other")
                     }

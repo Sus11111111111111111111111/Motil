@@ -191,11 +191,12 @@ final class AppStore {
         Task { await notifications.refresh(data) }
     }
 
-    func finishOnboarding(profile: Profile, conditionIDs: [String]) {
+    func finishOnboarding(profile: Profile, conditionIDs: [String], medications: [UserMedication]) {
         change { data in
             data.profile = profile
             data.profile.onboarded = true
             data.conditions = conditionIDs.map { UserCondition(conditionID: $0, startDate: Date()) }
+            data.medications = medications
         }
         Task { await notifications.refresh(data) }
     }

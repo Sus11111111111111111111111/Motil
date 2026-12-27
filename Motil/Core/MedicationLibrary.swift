@@ -18,6 +18,10 @@ struct MedicationInfo: Identifiable, Equatable {
 enum MedicationLibrary {
     static let byID: [String: MedicationInfo] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
+    /// Applied to the skin rather than swallowed. Listed separately so they are easy to find.
+    static let topical: Set<String> = ["hydrocortisone", "witchhazel", "lidocaine", "nitroglycerin", "ccb", "imiquimod",
+                                       "povidone", "barrier", "phenylephrine", "antifungal", "antibioticointment"]
+
     static let all: [MedicationInfo] = [
         MedicationInfo(
             id: "hydrocortisone", name: "Hydrocortisone hemorrhoid cream",
@@ -146,6 +150,54 @@ enum MedicationLibrary {
             caution: ["Don't use it inside the anus unless a specialist tells you to.", "Don't use it for more than 16 weeks.", "Redness is common. Stop and call if the skin blisters or breaks.", "Ask first if you are pregnant."],
             sources: ["warts"]),
         MedicationInfo(
+            id: "povidone", name: "Povidone-iodine (Betadine)",
+            purpose: "An antiseptic that lowers germs on skin and minor wounds.",
+            howTo: ["Use it on the outside only, the way your label or clinician says.", "Ask your surgeon before using it on a surgical wound or adding it to a sitz bath. Plain warm water is the usual advice.", "It can leave brown stains on skin and paper, which can look like blood or stool."],
+            caution: ["Don't use it if you are allergic to iodine.", "Don't use it for more than 1 week, on deep wounds or over large areas unless a doctor tells you to.", "Stop and get advice if redness, pain or irritation grows.", "Ask first if you are pregnant, breastfeeding or have a thyroid problem.", "It doesn't treat an abscess, which has to be drained."],
+            selfCareLimit: 7, sources: ["povidone"]),
+        MedicationInfo(
+            id: "barrier", name: "Zinc oxide or petroleum jelly",
+            purpose: "Protects sore skin from moisture and stool.",
+            howTo: ["Clean gently and pat dry first.", "Apply a thin layer to the outside after movements."],
+            caution: ["Check labels before layering it with another cream. It can keep the other one from reaching the skin.", "Get checked if itching or soreness doesn't settle."],
+            sources: ["barrier", "itch"]),
+        MedicationInfo(
+            id: "phenylephrine", name: "Phenylephrine hemorrhoid ointment",
+            purpose: "Shrinks swollen hemorrhoid tissue for a while.",
+            howTo: ["Clean gently and pat dry first.", "Apply as the label says."],
+            caution: ["Ask a doctor first if you have heart disease, high blood pressure, thyroid disease, diabetes or trouble urinating from an enlarged prostate.", "Ask first if you take medicine for blood pressure or depression.", "Stop and ask a doctor if you bleed, get worse or aren't better within 7 days."],
+            selfCareLimit: 7, sources: ["phenylephrine"]),
+        MedicationInfo(
+            id: "antifungal", name: "Antifungal cream (clotrimazole and similar)",
+            purpose: "Treats yeast and other fungal skin infections.",
+            howTo: ["Use a thin layer on clean, dry skin, on the outside only.", "Finish the length on your label, even if it looks better sooner."],
+            caution: ["It only helps if the cause is a fungus. Get a diagnosis if you aren't sure.", "See a doctor if it isn't improving after 7 days.", "Stop if it burns or a rash appears."],
+            sources: ["clotrimazole"]),
+        MedicationInfo(
+            id: "antibioticointment", name: "Antibiotic ointment",
+            purpose: "Treats or prevents infection in small skin wounds.",
+            howTo: ["Use a thin layer on the outside only, as your label or prescription says."],
+            caution: ["Without a prescription, don't use it for more than 1 week.", "Neomycin, found in many of these, is a common cause of skin allergy. Stop if itching or a rash gets worse.", "It doesn't treat an abscess or a fistula."],
+            selfCareLimit: 7, sources: ["tripleantibiotic"]),
+        MedicationInfo(
+            id: "flavonoid", name: "Diosmin or flavonoid tablets (Daflon and similar)",
+            purpose: "Supports the veins. Studies found less hemorrhoid bleeding.",
+            howTo: ["Take it as the label says."],
+            caution: ["New or continuing bleeding still needs a check.", "Ask first if you are pregnant or breastfeeding."],
+            sources: ["phlebotonics"]),
+        MedicationInfo(
+            id: "acetaminophen", name: "Acetaminophen (paracetamol)",
+            purpose: "Eases pain.",
+            howTo: ["Follow your label and never go over its daily limit."],
+            caution: ["Too much can damage your liver.", "Many cold and prescription pain medicines contain it too, so check every label.", "Ask first if you have liver disease or drink alcohol often."],
+            sources: ["hemdischarge"]),
+        MedicationInfo(
+            id: "nsaid", name: "Ibuprofen or naproxen",
+            purpose: "Eases pain and swelling.",
+            howTo: ["Take it with food, as the label says.", "After a procedure, ask your surgeon first."],
+            caution: ["It can cause stomach bleeding and kidney problems.", "Ask first if you have had an ulcer, have Crohn's, colitis or kidney disease, are pregnant, or take a blood thinner.", "Black or tarry stool: stop and get care right away."],
+            sources: ["hemdischarge"]),
+        MedicationInfo(
             id: "opioid", name: "Opioid painkiller",
             purpose: "Treats strong pain, for example after surgery.",
             howTo: ["Use the lowest amount for the shortest time, as prescribed.", "Ask about a laxative to take alongside it."],
@@ -156,21 +208,22 @@ enum MedicationLibrary {
     /// Medicines commonly used for a condition, shown as shortcuts when adding one.
     static func common(for conditionID: String) -> [String] {
         switch conditionID {
-        case "thrombosed": return ["lidocaine", "docusate", "psyllium"]
+        case "thrombosed": return ["lidocaine", "docusate", "psyllium", "acetaminophen", "nsaid"]
         case "hem-prolapse", "prolapse", "rectal-ulcer", "rectocele", "dyssynergia", "stenosis": return ["psyllium", "docusate", "peg"]
-        case "sphincterotomy", "fistulotomy", "seton", "prolapse-op", "anoplasty", "pilonidal-op": return ["psyllium", "docusate", "opioid", "antibiotic"]
+        case "sphincterotomy", "fistulotomy", "seton", "prolapse-op", "anoplasty", "pilonidal-op": return ["psyllium", "docusate", "acetaminophen", "opioid", "antibiotic", "povidone"]
         case "abscess-new", "pilonidal", "sti", "hidradenitis": return ["antibiotic"]
         case "warts": return ["imiquimod"]
         case "pinworms": return ["pinwormmed"]
         case "impaction": return ["peg", "stimulant", "psyllium"]
         case "proctitis": return ["mesalamine", "antibiotic"]
         case "perianal-crohns": return ["biologic", "antibiotic"]
-        case "hemorrhoids": return ["hydrocortisone", "witchhazel", "lidocaine", "psyllium", "docusate"]
+        case "hemorrhoids": return ["hydrocortisone", "witchhazel", "phenylephrine", "lidocaine", "barrier", "flavonoid", "psyllium", "docusate"]
         case "fissure-acute": return ["psyllium", "lidocaine", "docusate", "peg"]
         case "fissure-chronic": return ["ccb", "nitroglycerin", "psyllium", "lidocaine"]
-        case "banding", "hemorrhoidectomy": return ["psyllium", "docusate", "opioid", "lidocaine"]
-        case "abscess", "fistula": return ["antibiotic", "psyllium", "opioid"]
-        case "itch": return ["hydrocortisone", "witchhazel"]
+        case "banding", "hemorrhoidectomy": return ["psyllium", "docusate", "acetaminophen", "opioid", "lidocaine", "povidone"]
+        case "abscess", "fistula": return ["antibiotic", "psyllium", "acetaminophen", "opioid", "povidone"]
+        case "itch": return ["barrier", "hydrocortisone", "witchhazel"]
+        case "skin": return ["antifungal", "barrier", "hydrocortisone", "antibioticointment"]
         case "constipation", "ibs-c": return ["psyllium", "peg", "docusate", "stimulant"]
         case "gastroenteritis": return ["ors", "loperamide", "bismuth"]
         case "ibs-d", "ibs-m": return ["loperamide", "antispasmodic", "psyllium"]

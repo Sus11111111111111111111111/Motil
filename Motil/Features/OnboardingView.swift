@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    private enum Step: Int, CaseIterable { case welcome, about, conditions, timer, permissions }
+    private enum Step: Int, CaseIterable { case welcome, about, conditions, medicines, timer, permissions }
 
     @Environment(AppStore.self) private var store
     @State private var step = Step.welcome
@@ -9,6 +9,9 @@ struct OnboardingView: View {
     @State private var picked: Set<String> = []
     @State private var notificationsOn = false
     @State private var showAllConditions = false
+    @State private var pickedMeds: Set<String> = []
+    @State private var otherMeds: [String] = []
+    @State private var newMed = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,7 +29,7 @@ struct OnboardingView: View {
                     .padding(24)
             }
             Button(step == .permissions ? "Finish" : (step == .welcome ? "Get started" : "Continue")) {
-                if step == .permissions { store.finishOnboarding(profile: profile, conditionIDs: orderedPicks) } else { move(1) }
+                if step == .permissions { store.finishOnboarding(profile: profile, conditionIDs: orderedPicks, medications: medications) } else { addOther(); move(1) }
             }
             .buttonStyle(PrimaryButtonStyle())
             .padding(24)
@@ -35,6 +38,18 @@ struct OnboardingView: View {
     }
 
     private var orderedPicks: [String] { ConditionLibrary.all.map(\.id).filter(picked.contains) }
+
+    private var medications: [UserMedication] {
+        MedicationLibrary.all.filter { pickedMeds.contains($0.id) }.map { UserMedication(medicationID: $0.id, name: $0.name, startDate: Date()) }
+            + otherMeds.map { UserMedication(medicationID: "other", name: $0, startDate: Date()) }
+    }
+
+    /// Keeps a name that was typed but not added yet.
+    private func addOther() {
+        let name = newMed.trimmingCharacters(in: .whitespaces)
+        if !name.isEmpty && !otherMeds.contains(name) { otherMeds.append(name) }
+        newMed = ""
+    }
 
     private func move(_ by: Int) {
         withAnimation { step = Step(rawValue: step.rawValue + by) ?? step }
@@ -45,6 +60,7 @@ struct OnboardingView: View {
         case .welcome: welcome
         case .about: about
         case .conditions: conditions
+        case .medicines: medicines
         case .timer: timer
         case .permissions: permissions
         }
@@ -106,6 +122,44 @@ struct OnboardingView: View {
                 }
             }
             Text("Start dates are set to today. You can change them, and add other conditions, in Care.").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private var medicines: some View {
+        let suggested = Set(orderedPicks.flatMap(MedicationLibrary.common(for:)))
+        return VStack(alignment: .leading, spacing: 20) {
+            heading("Using any medicine?", "Include creams, ointments, antiseptics like Betadine, tablets and supplements. Skip this if you use none.")
+            if !suggested.isEmpty { medicineGroup("Often used for what you picked") { suggested.contains($0.id) } }
+            medicineGroup("Creams and antiseptics") { MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
+            medicineGroup("Medicines you take") { !MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
+            Text("Something else").font(.headline)
+            Card {
+                HStack {
+                    TextField("Name on the label", text: $newMed).submitLabel(.done).onSubmit(addOther).frame(minHeight: 44)
+                    Button("Add", action: addOther).disabled(newMed.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            FlowLayout {
+                ForEach(otherMeds, id: \.self) { name in
+                    Chip(title: name, selected: true) { otherMeds.removeAll { $0 == name } }
+                }
+            }
+            Text("This only records what you already use. It isn't a suggestion to start anything. Add directions, start dates and reminders in Care.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func medicineGroup(_ title: String, _ include: (MedicationInfo) -> Bool) -> some View {
+        let list = MedicationLibrary.all.filter(include)
+        if !list.isEmpty {
+            Text(title).font(.headline)
+            FlowLayout {
+                ForEach(list) { info in
+                    Chip(title: info.name, selected: pickedMeds.contains(info.id)) {
+                        if pickedMeds.contains(info.id) { pickedMeds.remove(info.id) } else { pickedMeds.insert(info.id) }
+                    }
+                }
+            }
         }
     }
 

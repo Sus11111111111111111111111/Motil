@@ -55,6 +55,16 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(RecoveryStages.currentIndex(UserCondition(conditionID: "seton", startDate: now), setbacks: 0, now: now, calendar: cal))
     }
 
+    func testMedicineLibraryCoversCreamsAndAntiseptics() {
+        XCTAssertEqual(MedicationLibrary.byID.count, MedicationLibrary.all.count)
+        for id in MedicationLibrary.topical { XCTAssertNotNil(MedicationLibrary.byID[id], id) }
+        var d = AppData()
+        d.medications = [UserMedication(medicationID: "povidone", name: "Betadine", startDate: hoursAgo(24 * 8))]
+        XCTAssertNotNil(d.courseNotice(d.medications[0], now: now, calendar: cal))
+        d.medications[0].startDate = hoursAgo(24 * 3)
+        XCTAssertNil(d.courseNotice(d.medications[0], now: now, calendar: cal))
+    }
+
     // MARK: Forecast
 
     func testNoDataGivesTypicalBrownLowConfidence() {
