@@ -3,68 +3,31 @@ import SwiftUI
 
 struct TrendsView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.layout) private var layout
     @State private var days = 30
     @State private var healthProblem: String?
 
     var body: some View {
         let logs = Insights.inRange(store.data, days: days)
-        Page {
+        Page(fills: true) {
             PageHeader(title: "Trends", detail: logs.isEmpty ? "Your charts start with the first log" : "\(logs.count) visits in this range")
-            overview(logs)
-            if !logs.isEmpty {
-                comfort(logs)
-                charts(logs)
+            TwoColumns {
+                VisitsPanel(days: $days)
+            } trailing: {
+                if !logs.isEmpty { comfort(logs) }
+                if layout != .phone { ColorMix(logs: logs.filter(\.passed)) }
             }
-            fiberChart
-            health
-            patterns
-        }
-    }
-
-    /// The design's four-tile panel.
-    private func overview(_ logs: [StoolLog]) -> some View {
-        let moves = logs.filter(\.passed)
-        let typical = moves.map(\.form.isTypical)
-        let share = moves.isEmpty ? nil : Int((Double(typical.filter { $0 }.count) / Double(moves.count) * 100).rounded())
-        let minutes = logs.compactMap(\.minutes)
-        let limit = Double(store.data.profile.limitMinutes)
-        let over = minutes.filter { $0 > limit }.count
-        let hours = Dictionary(grouping: moves) { Calendar.current.component(.hour, from: $0.date) }.mapValues(\.count)
-        let usual = hours.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
-        let easy = logs.map { StrainEstimator.estimate($0).level == .low && $0.pain <= 2 }
-        let easyShare = logs.isEmpty ? nil : Int((Double(easy.filter { $0 }.count) / Double(logs.count) * 100).rounded())
-        return Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 16) {
-                PillPicker(options: [(7, "Week"), (30, "Month"), (90, "3 months")], selection: $days)
-                NavigationLink { HistoryView() } label: {
-                    HStack {
-                        Text("Your visits").font(.app(.title2))
-                        Spacer()
-                        Text("All logs").font(.app(.footnote, .medium)).foregroundStyle(.muted)
-                        ArrowDot(size: 32)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                TilePair {
-                    ReadingTile(title: "Form", wash: nil, value: share.map { "\($0)" } ?? "–", unit: share == nil ? "" : "%",
-                                caption: "in the typical range") { VisitMap(typical: typical) }
-                    ReadingTile(title: "Toilet time", wash: .coral, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
-                                caption: minutes.isEmpty ? "No timed visits" : (over == 0 ? "All under your limit" : "\(over) of \(minutes.count) over your limit")) {
-                        LimitSlider(progress: (minutes.mean ?? 0) / limit)
-                    }
-                }
-                TilePair {
-                    ReadingTile(title: "Usual time", wash: nil, value: usual.map(clock) ?? "–",
-                                caption: usual == nil ? "Shows after a few logs" : "Midnight to midnight") { DayTrace(hours: hours) }
-                    ReadingTile(title: "Easy visits", wash: .lagoon, value: easyShare.map { "\($0)" } ?? "–", unit: easyShare == nil ? "" : "%",
-                                caption: "Low strain, little pain") { EaseTrace(easy: easy) }
-                }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: Theme.gap, alignment: .top)], spacing: Theme.gap) {
+                if !logs.isEmpty { charts(logs) }
+                fiberChart
+            }
+            TwoColumns {
+                VStack(alignment: .leading, spacing: Theme.gap) { health }
+            } trailing: {
+                VStack(alignment: .leading, spacing: Theme.gap) { patterns }
             }
         }
     }
-
-    private func clock(_ hour: Int) -> String { ClockTime(hour: hour, minute: 0).date.formatted(.dateTime.hour()) }
 
     private func comfort(_ logs: [StoolLog]) -> some View {
         let shown = Array(logs.suffix(24))
@@ -126,7 +89,7 @@ struct TrendsView: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     PanelTitle(text: "See what goes with better days")
-                    Text("Let Motil read sleep, steps, water, fiber, heart and gut symptoms from Apple Health. It stays on this iPhone.")
+                    Text("Let Motil read sleep, steps, water, fiber, heart and gut symptoms from Apple Health. It stays on this device.")
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                     Button("Use Apple Health data") { Task { healthProblem = await store.connectHealth(everything: true) } }.buttonStyle(QuietButtonStyle())
                     if let healthProblem { Text(healthProblem).font(.app(.footnote)) }
@@ -156,7 +119,7 @@ struct TrendsView: View {
                     summary: painSummary(logs)) { Double($0.pain) }
         if !moves.isEmpty {
             RhythmChart(logs: moves, days: days)
-            ColorMix(logs: moves)
+            if layout == .phone { ColorMix(logs: moves) }
         }
     }
 
@@ -221,6 +184,57 @@ struct TrendsView: View {
             Text("Forecasts landed within one type \(accuracy.hits) of \(accuracy.total) times.").font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
+}
+
+/// The design's four-tile panel.
+struct VisitsPanel: View {
+    @Environment(AppStore.self) private var store
+    @Binding var days: Int
+
+    var body: some View {
+        let logs = Insights.inRange(store.data, days: days)
+        let moves = logs.filter(\.passed)
+        let typical = moves.map(\.form.isTypical)
+        let share = moves.isEmpty ? nil : Int((Double(typical.filter { $0 }.count) / Double(moves.count) * 100).rounded())
+        let minutes = logs.compactMap(\.minutes)
+        let limit = Double(store.data.profile.limitMinutes)
+        let over = minutes.filter { $0 > limit }.count
+        let hours = Dictionary(grouping: moves) { Calendar.current.component(.hour, from: $0.date) }.mapValues(\.count)
+        let usual = hours.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+        let easy = logs.map { StrainEstimator.estimate($0).level == .low && $0.pain <= 2 }
+        let easyShare = logs.isEmpty ? nil : Int((Double(easy.filter { $0 }.count) / Double(logs.count) * 100).rounded())
+        return Card(padding: 18) {
+            VStack(alignment: .leading, spacing: 16) {
+                PillPicker(options: [(7, "Week"), (30, "Month"), (90, "3 months")], selection: $days)
+                NavigationLink { HistoryView() } label: {
+                    HStack {
+                        Text("Your visits").font(.app(.title2))
+                        Spacer()
+                        Text("All logs").font(.app(.footnote, .medium)).foregroundStyle(.muted)
+                        ArrowDot(size: 32)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                TilePair {
+                    ReadingTile(title: "Form", wash: nil, value: share.map { "\($0)" } ?? "–", unit: share == nil ? "" : "%",
+                                caption: "in the typical range") { VisitMap(typical: typical) }
+                    ReadingTile(title: "Toilet time", wash: .coral, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
+                                caption: minutes.isEmpty ? "No timed visits" : (over == 0 ? "All under your limit" : "\(over) of \(minutes.count) over your limit")) {
+                        LimitSlider(progress: (minutes.mean ?? 0) / limit)
+                    }
+                }
+                TilePair {
+                    ReadingTile(title: "Usual time", wash: nil, value: usual.map(clock) ?? "–",
+                                caption: usual == nil ? "Shows after a few logs" : "Midnight to midnight") { DayTrace(hours: hours) }
+                    ReadingTile(title: "Easy visits", wash: .lagoon, value: easyShare.map { "\($0)" } ?? "–", unit: easyShare == nil ? "" : "%",
+                                caption: "Low strain, little pain") { EaseTrace(easy: easy) }
+                }
+            }
+        }
+    }
+
+    private func clock(_ hour: Int) -> String { ClockTime(hour: hour, minute: 0).date.formatted(.dateTime.hour()) }
 }
 
 struct ChartCard<Plot: View>: View {
@@ -416,7 +430,7 @@ private struct ColorMix: View {
     var body: some View {
         let counts = Dictionary(grouping: logs, by: \.color).mapValues(\.count)
         let rows = StoolColor.allCases.filter { counts[$0] != nil }.sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
-        Card {
+        if !rows.isEmpty { Card {
             VStack(alignment: .leading, spacing: 16) {
                 PanelTitle(text: "Color", note: "\(logs.count) stools")
                 ForEach(rows) { color in
@@ -424,6 +438,6 @@ private struct ColorMix: View {
                     SpectrumRow(name: color.title, progress: share, value: "\(Int((share * 100).rounded()))%", colors: [color.clay, color.swatch])
                 }
             }
-        }
+        } }
     }
 }

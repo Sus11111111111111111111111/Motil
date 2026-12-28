@@ -23,11 +23,13 @@ struct OnboardingView: View {
                     Color.clear.frame(width: 44, height: 44)
                 }
                 .padding(.horizontal, 12)
+                .readableWidth(640)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
+                    .readableWidth(640)
             }
             .debugAnchor()
             Button(step == .plan ? "Start my plan" : (step == .welcome ? "Get started" : (step == .permissions ? "Make my plan" : "Continue"))) {

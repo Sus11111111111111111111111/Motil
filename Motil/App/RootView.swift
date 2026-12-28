@@ -37,7 +37,7 @@ struct RootView: View {
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    TopBar(tab: $tab, name: store.data.profile.name) { showSettings = true }
+                    TopBar(tab: $tab, name: store.data.profile.name, reading: reading) { showSettings = true }
                 }
                 .toolbar(.hidden, for: .navigationBar)
             }
@@ -54,6 +54,12 @@ struct RootView: View {
         } else {
             OnboardingView()
         }
+    }
+
+    /// The live line in the corner of the iPad layout.
+    private var reading: String {
+        let streak = store.streak.current
+        return "\(Int(store.forecast().transitHours.rounded())) h transit · \(streak)-day streak"
     }
 
     private var flowShown: Binding<Bool> {
@@ -87,8 +93,10 @@ struct RootView: View {
 
 /// The floating pills from the design. They take the place of a tab bar.
 private struct TopBar: View {
+    @Environment(\.layout) private var layout
     @Binding var tab: RootView.Tab
     var name: String
+    var reading: String
     var openSettings: () -> Void
 
     var body: some View {
@@ -99,25 +107,15 @@ private struct TopBar: View {
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { pills } }
             }
             Spacer(minLength: 0)
-            Button(action: openSettings) {
-                Group {
-                    if let initial = name.trimmingCharacters(in: .whitespaces).first {
-                        Text(String(initial).uppercased()).font(.app(.headline)).foregroundStyle(.white)
-                    } else {
-                        Image(systemName: "person.fill").foregroundStyle(.white)
-                    }
-                }
-                .frame(width: 34, height: 34)
-                .background(LinearGradient(colors: [Color(hex: 0x7A8494), Theme.ink], startPoint: .top, endPoint: .bottom), in: Circle())
-                .frame(width: 44, height: 44)
-                .background(Color.white.opacity(0.94), in: Circle())
-                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
+            if layout != .phone { StatusPill(text: reading).frame(minHeight: 44) }
+            Button(action: openSettings) { profile }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
+        .frame(maxWidth: 1400)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, layout.margin)
+        .padding(.top, layout == .phone ? 6 : 14)
         .padding(.bottom, 14)
         .background {
             LinearGradient(stops: [
@@ -130,6 +128,27 @@ private struct TopBar: View {
         // Four pills have to fit in one row, so they stop growing at a comfortable size.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    private var profile: some View {
+        HStack(spacing: 10) {
+            Group {
+                if let initial = name.trimmingCharacters(in: .whitespaces).first {
+                    Text(String(initial).uppercased()).font(.app(.headline)).foregroundStyle(.white)
+                } else {
+                    Image(systemName: "person.fill").foregroundStyle(.white)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .background(LinearGradient(colors: [Color(hex: 0x7A8494), Theme.ink], startPoint: .top, endPoint: .bottom), in: Circle())
+            .padding(5)
+            if layout != .phone && !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(name).font(.app(.footnote, .semibold)).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 16)
+            }
+        }
+        .background(Color.white.opacity(0.94), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+        .contentShape(Capsule())
     }
 
     private var mark: some View {
@@ -150,7 +169,7 @@ private struct TopBar: View {
                     .font(.app(.footnote, on ? .semibold : .medium))
                     .fixedSize()
                     .foregroundStyle(on ? Color.white : Theme.muted)
-                    .padding(.horizontal, 13)
+                    .padding(.horizontal, layout == .phone ? 13 : 18)
                     .frame(minHeight: 44)
                     .background(on ? Theme.ink : Color.white.opacity(0.92), in: Capsule())
                     .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: on ? 0 : 1))

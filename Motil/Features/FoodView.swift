@@ -7,18 +7,21 @@ struct FoodView: View {
     var body: some View {
         let profile = store.data.profile
         let fiber = store.fiberToday
-        Page {
+        Page(fills: true) {
             HStack(alignment: .bottom) {
                 PageHeader(title: "Food", detail: "What goes in shapes what comes out")
                 Spacer(minLength: 8)
                 RoundButton(symbol: "plus", label: "Add food") { adding = true }
             }
+            TwoColumns {
             DialCard(caption: "Fiber today", note: "\(Int((fiber / profile.fiberGoal * 100).rounded()))%", progress: fiber / profile.fiberGoal,
                      value: Format.number(fiber), unit: "g", low: "0 g", high: "\(Int(profile.fiberGoal)) g",
                      footer: fiber >= profile.fiberGoal ? "Goal reached. Nice work." : "About \(Format.number(profile.fiberGoal - fiber)) g to go\(fromHealth(.fiber))")
             waterCard
             NavigationLink { ForecastView(forecast: store.forecast()) } label: { ForecastCard(forecast: store.forecast()) }.buttonStyle(.plain)
-            meals
+            } trailing: {
+                meals
+            }
         }
         .sheet(isPresented: $adding) { AddFoodView() }
     }

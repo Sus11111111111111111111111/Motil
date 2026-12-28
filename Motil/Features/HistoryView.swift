@@ -16,6 +16,7 @@ struct HistoryView: View {
                 ContentUnavailableView("No logs yet", systemImage: "list.bullet", description: Text("Your movements will appear here."))
             }
         }
+        .readableWidth()
         .appForm()
         .navigationTitle("All logs")
         .navigationBarTitleDisplayMode(.inline)

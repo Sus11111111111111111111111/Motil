@@ -13,10 +13,11 @@ struct CareView: View {
     }
 
     @Environment(AppStore.self) private var store
+    @Environment(\.layout) private var layout
     @State private var sheet: Sheet?
 
     var body: some View {
-        Page {
+        Page(fills: true) {
             HStack(alignment: .bottom) {
                 PageHeader(title: "Care", detail: "Your plan, your medicines, your recovery")
                 Spacer(minLength: 8)
@@ -26,11 +27,20 @@ struct CareView: View {
                 } label: { RoundSymbol(symbol: "plus") }
                     .accessibilityLabel("Add")
             }
-            conditions
-            planSection
-            medicines
-            SectionTitle(text: "Learn")
-            learnLinks
+            if layout == .phone {
+                conditions
+                planSection
+                medicines
+                learn
+            } else {
+                TwoColumns {
+                    conditions
+                    medicines
+                    learn
+                } trailing: {
+                    planSection
+                }
+            }
             Text("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician.")
                 .font(.app(.footnote)).foregroundStyle(.muted)
         }
@@ -104,6 +114,11 @@ struct CareView: View {
             }
             .sensoryFeedback(.success, trigger: done)
         }
+    }
+
+    @ViewBuilder private var learn: some View {
+        SectionTitle(text: "Learn")
+        learnLinks
     }
 
     private var learnLinks: some View {
@@ -258,11 +273,12 @@ struct ConditionView: View {
     var conditionID: UUID
 
     var body: some View {
-        Page {
+        Page(fills: true) {
             if let condition = store.data.conditions.first(where: { $0.id == conditionID }) {
                 let info = ConditionLibrary.info(for: condition)
                 let status = RecoveryEngine.status(condition, data: store.data)
                 Text(info.summary).foregroundStyle(.muted).padding(.horizontal, 6)
+                TwoColumns {
                 RecoveryStrip(condition: condition)
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
@@ -272,6 +288,7 @@ struct ConditionView: View {
                 }
                 if store.data.profile.isMinor { MinorNote(conditionID: condition.conditionID) }
                 timeline(condition, info, status)
+                } trailing: {
                 StagesCard(condition: condition, setbacks: status.setbacks)
                 SectionTitle(text: "Medicines")
                 Card {
@@ -286,6 +303,7 @@ struct ConditionView: View {
                 if !info.sources.isEmpty {
                     SectionTitle(text: "Sources")
                     Card { SourceLinks(ids: info.sources) }
+                }
                 }
                 Button("Mark as resolved") {
                     var c = condition

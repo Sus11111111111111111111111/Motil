@@ -58,7 +58,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Your data")
                 } footer: {
-                    Text("Everything stays on this iPhone and in your own backups. Motil has no account and no server.")
+                    Text("Everything stays on this device and in your own backups. Motil has no account and no server.")
                 }
                 Section { NavigationLink("Sources") { SourcesView() } } footer: {
                     Text("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")
@@ -98,7 +98,7 @@ struct SettingsView: View {
             if !HealthService.isAllowedBySigning {
                 Text(HealthService.signingProblem)
             } else {
-                Text(healthProblem ?? "\u{201C}All\u{201D} adds sleep, steps, exercise, energy, water, fiber, caffeine, heart rate variability, breathing rate, temperature, weight and gut symptoms. Motil only reads them, on this iPhone. To choose one by one, open Health, tap your picture, then Apps, then Motil.")
+                Text(healthProblem ?? "\u{201C}All\u{201D} adds sleep, steps, exercise, energy, water, fiber, caffeine, heart rate variability, breathing rate, temperature, weight and gut symptoms. Motil only reads them, on this device. To choose one by one, open Health, tap your picture, then Apps, then Motil.")
             }
         }
     }

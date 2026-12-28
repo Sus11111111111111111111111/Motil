@@ -9,17 +9,20 @@ struct StoolLogView: View {
 
     var body: some View {
         NavigationStack {
-            Page {
-                outcome
-                if log.passed {
-                    formCard
-                    colorCard
+            Page(fills: true) {
+                TwoColumns {
+                    outcome
+                    if log.passed {
+                        formCard
+                        colorCard
+                    }
+                } trailing: {
+                    comfortCard
+                    bleedingCard
+                    if log.passed { residueCard }
+                    extrasCard
+                    timeCard
                 }
-                comfortCard
-                bleedingCard
-                if log.passed { residueCard }
-                extrasCard
-                timeCard
             }
             .navigationTitle(isNew ? "How did it go?" : "Edit log")
             .navigationBarTitleDisplayMode(.inline)
@@ -35,6 +38,7 @@ struct StoolLogView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
                     .background { BottomFade() }
             }
             .confirmationDialog("Discard this log?", isPresented: $confirmDiscard, titleVisibility: .visible) {

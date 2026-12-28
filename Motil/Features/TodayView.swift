@@ -2,30 +2,99 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.layout) private var layout
+    @Environment(\.windowWidth) private var windowWidth
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var addingFood = false
+    @State private var days = 30
     var openCare: () -> Void
 
     var body: some View {
-        let score = GutScore.compute(store.data)
-        Page {
-            PageHeader(title: greeting, detail: status)
-            ForEach(store.alerts) { alert in
-                AlertCard(alert: alert) { store.dismiss(alert) }
+        Page(fills: true) {
+            switch layout {
+            case .phone: phone
+            case .tall: tall
+            case .wide: wide
             }
-            NavigationLink { ForecastView(forecast: store.forecast()) } label: { GutHero(forecast: store.forecast()) }
-                .buttonStyle(.plain)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { orbs; visitTile.frame(minWidth: 140) }
-                VStack(spacing: Theme.gap) { orbs; visitTile }
-            }
-            TilePair { intakeTiles }
-            streakRow
-            PlanCard(open: openCare)
-            recovery
-            week(score)
-            TipCard(tip: Tips.today(store.data))
         }
         .sheet(isPresented: $addingFood) { AddFoodView() }
+    }
+
+    @ViewBuilder private var phone: some View {
+        PageHeader(title: greeting, detail: status)
+        alerts
+        hero
+        if typeSize.isAccessibilitySize || windowWidth < 360 {
+            orbs.frame(maxWidth: .infinity)
+            visitTile
+        } else {
+            HStack(spacing: 12) { orbs; visitTile }
+        }
+        TilePair { intakeTiles }
+        streakRow
+        PlanCard(open: openCare)
+        recovery
+        week
+        makeup
+        TipCard(tip: Tips.today(store.data))
+    }
+
+    /// The design's own arrangement: instruments on the left, the picture in the middle, the panel and the strip on the right.
+    @ViewBuilder private var wide: some View {
+        alerts
+        Columns(shares: [0.27, 0.39, 0.34], spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader(title: greeting, detail: status)
+                week
+                orbs.frame(maxWidth: .infinity)
+                makeup
+            }
+            VStack(spacing: 4) {
+                hero
+                HStack(alignment: .top, spacing: 12) { visitTile; intakeTiles }.fixedSize(horizontal: false, vertical: true)
+                streakRow.padding(.top, 10)
+            }
+            VStack(alignment: .leading, spacing: 16) {
+                VisitsPanel(days: $days)
+                recovery
+            }
+        }
+        TwoColumns(split: 0.6) {
+            PlanCard(open: openCare)
+        } trailing: {
+            TipCard(tip: Tips.today(store.data))
+        }
+    }
+
+    @ViewBuilder private var tall: some View {
+        PageHeader(title: greeting, detail: status)
+        alerts
+        TwoColumns(split: 0.56) {
+            hero
+        } trailing: {
+            week
+            orbs.frame(maxWidth: .infinity).padding(.vertical, 6)
+            streakRow
+        }
+        HStack(alignment: .top, spacing: 14) { visitTile; intakeTiles }.fixedSize(horizontal: false, vertical: true)
+        TwoColumns {
+            VisitsPanel(days: $days)
+            makeup
+        } trailing: {
+            recovery
+            PlanCard(open: openCare)
+            TipCard(tip: Tips.today(store.data))
+        }
+    }
+
+    private var alerts: some View {
+        ForEach(store.alerts) { alert in
+            AlertCard(alert: alert) { store.dismiss(alert) }
+        }
+    }
+
+    private var hero: some View {
+        NavigationLink { ForecastView(forecast: store.forecast()) } label: { GutHero(forecast: store.forecast()) }.buttonStyle(.plain)
     }
 
     private var greeting: String {
@@ -99,20 +168,10 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private func week(_ score: GutScore?) -> some View {
-        if let score {
+    @ViewBuilder private var week: some View {
+        if let score = GutScore.compute(store.data) {
             DialCard(caption: "Your week", note: "7 days", progress: Double(score.total) / 100, value: "\(score.total)", unit: "/100",
                      low: "0", high: "100", footer: score.label)
-            Card {
-                VStack(alignment: .leading, spacing: 16) {
-                    PanelTitle(text: "What makes it up")
-                    let weakest = score.parts.min { $0.value < $1.value }
-                    ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, part in
-                        SpectrumRow(name: part.name, progress: part.value, value: "\(Int((part.value * 100).rounded()))%",
-                                    colors: Spectrum.all[index % Spectrum.all.count], flagged: part.id == weakest?.id && part.value < 0.7)
-                    }
-                }
-            }
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
@@ -123,10 +182,26 @@ struct TodayView: View {
             }
         }
     }
+
+    @ViewBuilder private var makeup: some View {
+        if let score = GutScore.compute(store.data) {
+            Card {
+                VStack(alignment: .leading, spacing: 16) {
+                    PanelTitle(text: "What makes it up")
+                    let weakest = score.parts.min { $0.value < $1.value }
+                    ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, part in
+                        SpectrumRow(name: part.name, progress: part.value, value: "\(Int((part.value * 100).rounded()))%",
+                                    colors: Spectrum.all[index % Spectrum.all.count], flagged: part.id == weakest?.id && part.value < 0.7)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// The centerpiece: the digestive system, with the next stool read out over it.
 struct GutHero: View {
+    @Environment(\.layout) private var layout
     var forecast: StoolForecast
 
     var body: some View {
@@ -148,8 +223,8 @@ struct GutHero: View {
                 .padding(.bottom, 74)
             readout
         }
-        .padding(.horizontal, -16)
-        .padding(.top, -14)
+        .padding(.horizontal, layout == .phone ? -16 : 0)
+        .padding(.top, layout == .wide ? -30 : -14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.rawValue) confidence.")
         .accessibilityAddTraits(.isButton)

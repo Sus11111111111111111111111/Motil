@@ -36,6 +36,8 @@ private struct SessionFace: View {
     var elapsed: TimeInterval
     var nudge: Int
     var limit: Int
+    @Environment(\.layout) private var layout
+
     private enum Stage { case calm, wrapUp, over }
     private var stage: Stage {
         if elapsed >= Double(limit * 60) { return .over }
@@ -64,7 +66,7 @@ private struct SessionFace: View {
     var body: some View {
         VStack(spacing: 34) {
             SessionDial(progress: heat, nudge: Double(nudge) / Double(max(1, limit)), time: Format.clock(elapsed), limit: limit)
-                .frame(maxWidth: 310, maxHeight: 310)
+                .frame(maxWidth: layout == .phone ? 310 : 440, maxHeight: layout == .phone ? 310 : 440)
             VStack(spacing: 8) {
                 Text(title).font(.app(.title))
                 Text(message).font(.app(.body)).multilineTextAlignment(.center)
@@ -88,7 +90,7 @@ private struct SessionFace: View {
                     ForEach(0..<9, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 90, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.10 - Double(i) * 0.009), lineWidth: 0.8)
-                            .padding(.horizontal, CGFloat(i) * 17 - 30)
+                            .padding(.horizontal, CGFloat(i) * geo.size.width * 0.042 - 30)
                             .padding(.vertical, CGFloat(i) * 34)
                     }
                     Grain().opacity(0.5)
@@ -107,6 +109,7 @@ private struct SessionDial: View {
     var nudge: Double
     var time: String
     var limit: Int
+    @Environment(\.layout) private var layout
 
     var body: some View {
         ZStack {
@@ -134,7 +137,7 @@ private struct SessionDial: View {
             }
             VStack(spacing: 4) {
                 Text("ON THE TOILET").font(.mono(11)).tracking(1.2)
-                Text(time).font(.numeral(76)).monospacedDigit().tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
+                Text(time).font(.numeral(layout == .phone ? 76 : 108)).monospacedDigit().tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
                 Text("of \(limit) min").font(.mono(12, medium: true))
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)

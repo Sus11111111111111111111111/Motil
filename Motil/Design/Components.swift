@@ -36,12 +36,17 @@ extension View {
 
 /// A scrolling page on the studio backdrop, used by every main screen.
 struct Page<Content: View>: View {
+    @Environment(\.layout) private var layout
+    /// Pages made of columns use the whole window. Single-column pages stay at a readable width.
+    var fills = false
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gap) { content }
-                .padding(.horizontal, 16)
+                .frame(maxWidth: layout == .phone ? .infinity : (fills ? 1400 : 760))
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, layout.margin)
                 .padding(.bottom, 40)
                 .foregroundStyle(Theme.ink)
         }
@@ -174,6 +179,8 @@ struct PanelTitle: View {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Full width on a phone, but never a giant bar across an iPad.
+    static let widest: CGFloat = 480
     /// White with dark text, for use on a color wash.
     var onWash = false
 
@@ -181,7 +188,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.app(.headline))
             .foregroundStyle(onWash ? Theme.ink : Color.white)
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: Self.widest, minHeight: 56)
             .background { Capsule().fill(onWash ? Color.white : Theme.ink).shadow(color: Theme.ink.opacity(0.18), radius: 12, y: 8) }
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)

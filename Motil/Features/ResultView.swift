@@ -2,17 +2,28 @@ import SwiftUI
 
 struct ResultView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.layout) private var layout
     var logID: UUID
 
     var body: some View {
         NavigationStack {
-            Page {
+            Page(fills: true) {
                 if let log = store.data.stools.first(where: { $0.id == logID }) {
                     ForEach(AlertEngine.alerts(for: log, data: store.data)) { AlertCard(alert: $0) }
-                    if log.passed { summary(log) }
-                    StrainCard(log: log)
-                    if log.passed, let expected = log.expectedForm { comparison(log, expected) }
-                    streak
+                    if layout == .phone {
+                        if log.passed { summary(log) }
+                        StrainCard(log: log)
+                        if log.passed, let expected = log.expectedForm { comparison(log, expected) }
+                        streak
+                    } else {
+                        TwoColumns {
+                            StrainCard(log: log)
+                        } trailing: {
+                            if log.passed { summary(log) }
+                            if log.passed, let expected = log.expectedForm { comparison(log, expected) }
+                            streak
+                        }
+                    }
                 }
             }
             .navigationTitle("Logged")
@@ -22,6 +33,7 @@ struct ResultView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
                     .background { BottomFade() }
             }
         }

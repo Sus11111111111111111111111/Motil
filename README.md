@@ -1,6 +1,6 @@
 # Motil
 
-An iPhone app (iOS 17+) for tracking digestion, stool and anal health. SwiftUI, no accounts, no server, no third-party code.
+An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no accounts, no server, no third-party code.
 
 ## Get the IPA
 

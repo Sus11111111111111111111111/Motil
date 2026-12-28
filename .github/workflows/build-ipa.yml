@@ -10,7 +10,7 @@ jobs:
   # One Mac does everything, because free Macs can be hard to get.
   build:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: swift test
@@ -23,7 +23,7 @@ jobs:
       # Slow or missing screenshots never hold back a good IPA.
       - run: ./scripts/screenshots.sh
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:

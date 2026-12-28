@@ -58,7 +58,7 @@ final class AppStore {
         edit(&data)
         guard let storage, canSave else { return }
         do { try storage.save(data) } catch {
-            notice = "Your last change couldn't be saved. Check that your iPhone has free space."
+            notice = "Your last change couldn't be saved. Check that your device has free space."
         }
     }
 
