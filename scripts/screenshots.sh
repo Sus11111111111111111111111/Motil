@@ -49,7 +49,7 @@ iphone)
   at plan 0 0.5 1
   at journey 0 0.5 1
   at settings 0 0.6 1
-  each addfood newfood addcondition history lactose session wrapup over result welcome about medicines
+  each addfood newfood addcondition history lactose session wrapup over result login changeemail welcome about medicines
   for SCREEN in settings medicine; do shoot "iphone-$SCREEN-open" -screen $SCREEN -open YES; done
   # Larger text, to catch anything that gets cut off.
   xcrun simctl ui "$DEVICE" content_size accessibility-medium
@@ -59,7 +59,7 @@ iphone)
 ipad)
   # Upright, then the same app drawn at the size of a sideways iPad.
   open_device "$IPAD"
-  each today food trends care log result condition session welcome plan settings medicine journey
+  each today food trends care log result condition session login welcome plan settings medicine journey
   for Y in 0.5 1; do for SCREEN in today trends; do shoot "ipad-$SCREEN-$Y" -screen $SCREEN -scroll $Y; done; done
   for SCREEN in today food trends care log session journey; do shoot "wide-$SCREEN" -screen $SCREEN -sideways YES; done
   shoot wide-today-1 -screen today -sideways YES -scroll 1
@@ -95,7 +95,7 @@ arabic)
   at journey 0 0.5 1
   at condition 0 0.5
   at settings 0 0.6
-  each welcome about plan medicines session over result addfood newfood addcondition history medicine lactose
+  each login changeemail welcome about plan medicines session over result addfood newfood addcondition history medicine lactose
   shoot arabic-medicine-open -screen medicine -open YES
   EXTRA=(-AppleLanguages "(ar)" -baby YES)
   for SCREEN in today food trends care diaper feed journey bottle babycondition; do shoot "arabic-baby-$SCREEN" -screen $SCREEN; done

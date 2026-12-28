@@ -1,6 +1,6 @@
 # Motil
 
-An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no account needed. Signing in with Google is optional and syncs logs between devices through Firestore. Firebase also gets basic usage data. Apple Health data is never sent.
+An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI. People sign in with Google or an email and password, and Firestore keeps their logs the same on all their devices. Firebase also gets basic usage data. Apple Health data is never sent.
 
 ## Get the IPA
 
@@ -16,7 +16,7 @@ The IPA isn't signed for a device. Sign it with your own certificate, or let a t
 
 Download `GoogleService-Info.plist` from the Firebase console. On a Mac, put it in the `Motil` folder. For GitHub builds, paste its contents into a repository secret named `GOOGLE_SERVICE_INFO` (*Settings > Secrets and variables > Actions*). Git ignores the file. Without it the app still works, with Firebase off.
 
-Syncing needs the Google provider turned on under *Authentication*, and the rules in `firestore.rules` published under *Firestore > Rules*. They let each person reach only their own records at `users/{uid}/records`.
+Accounts need the Google and Email/Password providers turned on under *Authentication*, and the rules in `firestore.rules` published under *Firestore > Rules*. They let each person reach only their own records at `users/{uid}/records`.
 
 ## Layout
 
@@ -27,6 +27,10 @@ Syncing needs the Google provider turned on under *Authentication*, and the rule
 | `Motil/Features` | Screens |
 | `Motil/Design` | Colors, components, stool drawings |
 | `Motil/Gut` | The rendered gut, 24 frames for adults and 24 for babies |
+
+## Accounts
+
+With the Firebase config in place, people have to sign in before they can use the app: with Google, or with an email and password. Signing in needs a connection once. Settings has *Change email* and *Reset password*, which both work through a link by email. A copy built without the config has no accounts and opens straight away.
 
 ## Languages
 

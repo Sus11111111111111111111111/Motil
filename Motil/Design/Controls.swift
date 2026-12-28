@@ -534,13 +534,20 @@ struct InputField: View {
                     .accessibilityLabel(tr("Clear"))
             }
         }
-        .font(.app(.body))
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(minHeight: 50)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+        .fieldBox()
+    }
+}
+
+extension View {
+    /// The rounded box around anything people type in.
+    func fieldBox() -> some View {
+        font(.app(.body))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(minHeight: 50)
+            .background(Theme.raised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
     }
 }
 

@@ -37,6 +37,7 @@ final class AppStore {
         data = sample
         #if DEBUG
         healthDays = SampleData.healthDays()
+        cloud.pretendToBeSignedIn()
         #endif
     }
 
@@ -82,10 +83,9 @@ final class AppStore {
 
     func becameActive() async {
         if storage != nil && !canSave { load() }
-        if canSave {
-            countOpening()
-            cloud.start()
-        }
+        if canSave { countOpening() }
+        cloud.start()
+        Task { await cloud.refreshAccount() }
         await notifications.refresh(data)
         await refreshHealth()
     }
@@ -321,6 +321,12 @@ final class AppStore {
         notifications.endSession()
         flow = nil
         Task { await notifications.refresh(data) }
+    }
+
+    /// Someone else signed in on this device. Their logs come from their own account.
+    func replaceLogs() {
+        eraseEverything()
+        cloud.startWithoutOtherLogs()
     }
 
     // MARK: Derived

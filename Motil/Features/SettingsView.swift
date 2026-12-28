@@ -9,8 +9,9 @@ struct SettingsView: View {
     @State private var notificationsAllowed = true
     @State private var alarmRefused = false
     @State private var healthProblem: String?
-    @State private var signInProblem: String?
-    @State private var isSigningIn = false
+    @State private var accountResult: Note?
+    @State private var changingEmail = false
+    @State private var confirmReset = false
     @State private var confirmSignOut = false
     @State private var editingBaby: Baby?
     @State private var confirmRemoveBaby = false
@@ -66,6 +67,7 @@ struct SettingsView: View {
             }
             .screen(tr("Settings"), trailing: BarAction(title: tr("Done")) { dismiss() }, hasBack: false)
             .task {
+                await store.cloud.refreshAccount()
                 notificationsAllowed = await store.notifications.isAllowed()
                 makeExport()
             }
@@ -78,6 +80,10 @@ struct SettingsView: View {
         .sheet(item: $editingBaby) { BabySetupView(baby: $0).panelSheet() }
         .dialog(tr("Remove the baby?"), isPresented: $confirmRemoveBaby, message: tr("This deletes every diaper, feed and condition of your baby. It can't be undone."), actions: [
             DialogAction(title: tr("Remove"), destructive: true) { dismiss(); store.removeBaby() },
+        ])
+        .sheet(isPresented: $changingEmail) { ChangeEmailView().panelSheet() }
+        .dialog(tr("Reset your password?"), isPresented: $confirmReset, message: tr("We'll email you a link to choose a new one. After that, every device asks you to sign in again. Your logs stay."), actions: [
+            DialogAction(title: tr("Send the link")) { resetPassword() },
         ])
         .dialog(tr("Sign out?"), isPresented: $confirmSignOut, message: tr("Your synced logs stay online for when you sign in again."), actions: signOutChoices)
     }
@@ -123,7 +129,18 @@ struct SettingsView: View {
     private var accountSection: some View {
         RowGroup(tr("Account"), note: accountNote) {
             if store.cloud.isSignedIn {
-                ValueRow(tr("Google"), store.cloud.email ?? tr("Signed in"))
+                ValueRow(store.cloud.usesPassword ? tr("Email") : tr("Google"), store.cloud.email ?? tr("Signed in"))
+                if let accountResult { NoteRow(note: accountResult) }
+                if store.cloud.usesPassword {
+                    if !store.cloud.isEmailConfirmed {
+                        Hairline()
+                        ActionRow(tr("Confirm your email"), icon: "badge-check") { confirmEmail() }
+                    }
+                    Hairline()
+                    ActionRow(tr("Change email"), icon: "mail") { changingEmail = true }
+                    Hairline()
+                    ActionRow(tr("Reset password"), icon: "key-round") { confirmReset = true }
+                }
                 Hairline()
                 switch store.cloud.status {
                 case .upToDate: ValueRow(tr("Sync"), tr("Up to date"))
@@ -132,15 +149,14 @@ struct SettingsView: View {
                 }
                 Hairline()
                 ActionRow(tr("Sign out"), icon: "log-out") { confirmSignOut = true }
-            } else {
-                ActionRow(tr("Sign in with Google"), icon: "circle-user-round") { signIn() }.disabled(isSigningIn)
             }
         }
     }
 
     private var accountNote: String {
         if case .problem(let text) = store.cloud.status { return text }
-        return signInProblem ?? tr("Signing in keeps your logs, medicines and plan the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
+        let about = tr("Your logs, medicines and plan are the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
+        return store.cloud.usesPassword ? about : tr("Google looks after your email and password.") + " " + about
     }
 
     private var signOutChoices: [DialogAction] {
@@ -156,11 +172,19 @@ struct SettingsView: View {
         return choices
     }
 
-    private func signIn() {
-        isSigningIn = true
+    private func resetPassword() {
+        let email = store.cloud.email ?? ""
         Task {
-            signInProblem = await store.cloud.signIn()
-            isSigningIn = false
+            let problem = await store.cloud.resetPassword(email: email)
+            accountResult = problem.map { Note(text: $0) } ?? Note(text: tr("Link sent to \(email). Look in your spam folder too."), isGood: true)
+        }
+    }
+
+    private func confirmEmail() {
+        let email = store.cloud.email ?? ""
+        Task {
+            let problem = await store.cloud.confirmEmail()
+            accountResult = problem.map { Note(text: $0) } ?? Note(text: tr("Link sent to \(email). Look in your spam folder too."), isGood: true)
         }
     }
 

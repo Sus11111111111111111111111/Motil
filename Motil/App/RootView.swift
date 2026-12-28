@@ -35,6 +35,8 @@ struct RootView: View {
         case "feed": FeedView(feed: FeedLog(date: Date(), kind: .bottle, milliliters: 120))
         case "babycondition":
             if let baby = store.data.baby, let first = store.data.babyCare.first { NavigationStack { BabyConditionView(baby: baby, conditionID: first.id) } }
+        case "login": LoginView()
+        case "changeemail": ChangeEmailView()
         case "journey": NavigationStack { JourneyView(baby: store.data.isBabyMode) }
         case "babyhelp": NavigationStack { BabyWarningView() }
         case "babyadd": if let baby = store.data.baby { AddBabyConditionView(baby: baby) }
@@ -48,7 +50,17 @@ struct RootView: View {
     }
 
     @ViewBuilder private var main: some View {
-        if store.data.isBabyMode || store.data.profile.onboarded {
+        if store.cloud.needsLogin {
+            if store.cloud.hasChecked { LoginView() } else { Backdrop() }
+        } else if store.cloud.isLoading && !store.data.isBabyMode && !store.data.profile.onboarded {
+            // Someone who already has a plan shouldn't be asked to set up again.
+            VStack(spacing: 16) {
+                GutPicture(figure: .adult, showsLabel: false).frame(maxWidth: 320)
+                Text(tr("Getting your logs")).font(.app(.headline)).foregroundStyle(Theme.ink)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { Backdrop() }
+        } else if store.data.isBabyMode || store.data.profile.onboarded {
             NavigationStack {
                 Group {
                     if store.data.isBabyMode, let baby = store.data.baby {

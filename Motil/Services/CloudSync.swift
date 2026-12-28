@@ -14,6 +14,27 @@ final class CloudSync {
     private(set) var status = Status.signedOut
     private(set) var email: String?
     var isSignedIn: Bool { status != .signedOut }
+    /// False until the saved sign-in has been looked up, so the sign-in page doesn't flash by.
+    private(set) var hasChecked = false
+    /// True while a new sign-in waits for the server's copy.
+    private(set) var isLoading = false
+    /// True when this device holds logs of a different account than the one that just signed in.
+    private(set) var foundOtherLogs = false
+    /// Signed in with an email and password, not only with Google.
+    private(set) var usesPassword = false
+    private(set) var isEmailConfirmed = true
+    /// Why the sign-in page is back, if it wasn't the person's own choice.
+    private(set) var signedOutNote: String?
+
+    static let shortestPassword = 8
+
+    /// The app is for signed-in people only. A copy built without Firebase has no accounts, so it opens without one.
+    var needsLogin: Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "sample") { return UserDefaults.standard.string(forKey: "screen") == "login" }
+        #endif
+        return Self.isAvailable && !isSignedIn
+    }
 
     /// Set by the store: the current data, and a way to save merged data. Saving returns false if it failed.
     @ObservationIgnored var read: () -> AppData? = { nil }
@@ -27,6 +48,8 @@ final class CloudSync {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var isFreshInstall = false
     @ObservationIgnored private let login = GoogleLogin()
+    @ObservationIgnored private var watcher: AuthStateDidChangeListenerHandle?
+    @ObservationIgnored private var isSigningOut = false
     @ObservationIgnored private lazy var database: Firestore = {
         let database = Firestore.firestore()
         let settings = database.settings
@@ -51,23 +74,168 @@ final class CloudSync {
         do {
             guard let tokens = try await login.signIn(clientID: clientID) else { return nil }
             try await Auth.auth().signIn(with: GoogleAuthProvider.credential(withIDToken: tokens.id_token, accessToken: tokens.access_token))
-            isFreshInstall = false
-            // Saves the file, so the next launch knows this isn't a new install.
-            if let data = read() { _ = write(data) }
-            start()
+            signedIn()
             return nil
         } catch {
-            return tr("Couldn't sign in. \(error.localizedDescription)")
+            return Self.explainLogin(error)
+        }
+    }
+
+    func signIn(email: String, password: String) async -> String? {
+        await enter(email, password) { try await Auth.auth().signIn(withEmail: $0, password: $1) }
+    }
+
+    func createAccount(email: String, password: String) async -> String? {
+        if password.count < Self.shortestPassword { return tr("Choose a password of at least \(Self.shortestPassword) characters.") }
+        return await enter(email, password) {
+            let result = try await Auth.auth().createUser(withEmail: $0, password: $1)
+            // A wrong address would make it impossible to reset the password later, so this asks to confirm it.
+            try? await result.user.sendEmailVerification()
+        }
+    }
+
+    private func enter(_ email: String, _ password: String, _ step: (String, String) async throws -> Void) async -> String? {
+        guard AppDelegate.canStartFirebase else { return tr("Signing in isn't available in this copy of Motil.") }
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if email.isEmpty || password.isEmpty { return tr("Fill in your email and password.") }
+        do {
+            Auth.auth().languageCode = Language.current.rawValue
+            try await step(email, password)
+            signedIn()
+            return nil
+        } catch {
+            return Self.explainLogin(error)
+        }
+    }
+
+    private func signedIn() {
+        isFreshInstall = false
+        signedOutNote = nil
+        // Saves the file, so the next launch knows this isn't a new install.
+        if let data = read() { _ = write(data) }
+        start()
+    }
+
+    /// Sends a link to choose a new password. Firebase doesn't say whether the address has an account.
+    func resetPassword(email: String) async -> String? {
+        guard AppDelegate.canStartFirebase else { return tr("Signing in isn't available in this copy of Motil.") }
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if email.isEmpty { return tr("Type your email first, then tap again.") }
+        do {
+            Auth.auth().languageCode = Language.current.rawValue
+            try await Auth.auth().sendPasswordReset(withEmail: email)
+            return nil
+        } catch {
+            return Self.explainLogin(error)
+        }
+    }
+
+    /// Sends a link to the new address. The change happens when it's opened.
+    func changeEmail(to new: String, password: String) async -> String? {
+        guard AppDelegate.canStartFirebase, let user = Auth.auth().currentUser, let old = user.email else { return tr("Sign in again first.") }
+        if new.lowercased() == old.lowercased() { return tr("That's already your email.") }
+        do {
+            Auth.auth().languageCode = Language.current.rawValue
+            _ = try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: old, password: password))
+            try await user.sendEmailVerification(beforeUpdatingEmail: new)
+            return nil
+        } catch {
+            return Self.explainLogin(error)
+        }
+    }
+
+    func confirmEmail() async -> String? {
+        guard AppDelegate.canStartFirebase, let user = Auth.auth().currentUser else { return tr("Sign in again first.") }
+        do {
+            Auth.auth().languageCode = Language.current.rawValue
+            try await user.sendEmailVerification()
+            return nil
+        } catch {
+            return Self.explainLogin(error)
         }
     }
 
     func signOut() {
+        isSigningOut = true
         stop()
         forget()
-        try? Auth.auth().signOut()
+        if AppDelegate.canStartFirebase { try? Auth.auth().signOut() }
+        isSigningOut = false
+        foundOtherLogs = false
+        signedOutNote = nil
         email = nil
         status = .signedOut
     }
+
+    private static func explainLogin(_ error: Error) -> String {
+        let error = error as NSError
+        guard error.domain == "FIRAuthErrorDomain" else { return tr("Couldn't sign in. \(error.localizedDescription)") }
+        switch error.code {
+        case 17004, 17009, 17011: return tr("The email or password isn't right. Check both, reset your password, or use Google if you signed up that way.")
+        case 17005: return tr("This account has been turned off.")
+        case 17006: return tr("Signing in with an email isn't switched on in Firebase yet.")
+        case 17007, 17012: return tr("There's already an account with this email. Sign in instead, or use Google if you signed up that way.")
+        case 17008, 17034: return tr("That doesn't look like an email address.")
+        case 17010: return tr("Too many tries. Wait a few minutes, then try again.")
+        case 17014, 17021: return tr("Sign in again first.")
+        case 17020: return tr("There's no internet connection. Signing in needs one, but only the first time.")
+        case 17026, 17211: return tr("This password is too easy to guess. Choose a longer one.")
+        case 17995: return tr("iOS wouldn't store the sign-in. This can happen when the app was signed without keychain access. Sign the app again and retry.")
+        default: return tr("Couldn't sign in. \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Whose logs are on this device
+
+    /// The account the logs on this device belong to. It stays after signing out, so two people's logs never mix.
+    private static var owner: String? {
+        get { UserDefaults.standard.string(forKey: "logsOwner") }
+        set { UserDefaults.standard.set(newValue, forKey: "logsOwner") }
+    }
+
+    /// Call after the other account's logs were removed from this device.
+    func startWithoutOtherLogs() {
+        foundOtherLogs = false
+        Self.owner = nil
+        start()
+    }
+
+    private func adopt(_ user: User) {
+        email = user.email
+        isEmailConfirmed = user.isEmailVerified
+        usesPassword = user.providerData.contains { $0.providerID == "password" }
+    }
+
+    /// Notices when the email was changed, or when a new password signed this device out.
+    private func watch() {
+        guard watcher == nil else { return }
+        watcher = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+            // Firebase calls this on the main queue.
+            MainActor.assumeIsolated {
+                guard let self, user == nil, self.isSignedIn, !self.isSigningOut else { return }
+                self.stop()
+                self.email = nil
+                self.signedOutNote = tr("Your email or password was changed, so please sign in again. Your logs are still here.")
+                self.status = .signedOut
+            }
+        }
+    }
+
+    /// Asks the server for the latest email and whether the sign-in still counts.
+    func refreshAccount() async {
+        guard AppDelegate.canStartFirebase, isSignedIn, let user = Auth.auth().currentUser else { return }
+        try? await user.reload()
+        if let user = Auth.auth().currentUser { adopt(user) }
+    }
+
+    #if DEBUG
+    /// So screenshots show what signed-in people see.
+    func pretendToBeSignedIn() {
+        email = "sam@example.com"
+        usesPassword = true
+        status = .upToDate
+    }
+    #endif
 
     /// The data file was missing or unreadable. Starts over from the server's copy instead of treating everything as deleted.
     func dataWasLost(newInstall: Bool) {
@@ -79,6 +247,7 @@ final class CloudSync {
 
     /// Safe to call often. Picks up where it left off, and tries again after a problem.
     func start() {
+        defer { hasChecked = true }
         guard AppDelegate.canStartFirebase, listener == nil else { return }
         guard let user = Auth.auth().currentUser else { return }
         if isFreshInstall {
@@ -86,11 +255,18 @@ final class CloudSync {
             try? Auth.auth().signOut()
             return
         }
+        if let owner = Self.owner, owner != user.uid, let data = read(), data.profile.onboarded || data.baby != nil {
+            foundOtherLogs = true
+            return
+        }
+        Self.owner = user.uid
+        watch()
         let saved = Self.load()
         let state = saved?.user == user.uid ? saved! : SyncState(user: user.uid)
         self.state = state
-        email = user.email
+        adopt(user)
         status = .syncing
+        if state.newest == nil { waitForFirstCopy() }
         var query: Query = collection(user.uid)
         if let newest = state.newest {
             // Looks back a little, because server times aren't perfectly in order.
@@ -99,6 +275,15 @@ final class CloudSync {
         listener = query.addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
             // Firestore calls this on the main queue.
             MainActor.assumeIsolated { self?.received(snapshot, error) }
+        }
+    }
+
+    /// Without a connection the first copy never comes, so this gives up after a while.
+    private func waitForFirstCopy() {
+        isLoading = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            self?.isLoading = false
         }
     }
 
@@ -133,6 +318,7 @@ final class CloudSync {
             return
         }
         isReady = true
+        isLoading = false
         send()
     }
 
@@ -194,6 +380,7 @@ final class CloudSync {
         waiting?.cancel()
         waiting = nil
         isReady = false
+        isLoading = false
     }
 
     private static func explain(_ error: Error?) -> String {
