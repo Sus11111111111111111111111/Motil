@@ -109,7 +109,11 @@ final class AppLock {
 
 /// What's seen instead of the logs.
 struct LockCover: View {
-    private var lock = AppLock.shared
+    /// Test pictures show the locked look without locking anything.
+    var isLocked: Bool?
+    private let lock = AppLock.shared
+
+    init(isLocked: Bool? = nil) { self.isLocked = isLocked }
 
     var body: some View {
         VStack(spacing: 22) {
@@ -120,7 +124,7 @@ struct LockCover: View {
                 .background(Color.white, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
                 .accessibilityHidden(true)
-            if lock.isLocked {
+            if isLocked ?? lock.isLocked {
                 Text(tr("Motil is locked")).font(.app(.title2))
                 Button(tr("Unlock")) { Task { await lock.unlock() } }.buttonStyle(PrimaryButtonStyle()).frame(maxWidth: 260)
             }

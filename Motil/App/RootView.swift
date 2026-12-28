@@ -39,7 +39,7 @@ struct RootView: View {
             if let baby = store.data.baby, let info = BabyLibrary.everything.first(where: { $0.id == "baby-rash" }) { NavigationStack { GuideView(info: info, months: baby.months()) } }
         case "login": LoginView()
         case "consent": ConsentView()
-        case "lock": LockCover()
+        case "lock": LockCover(isLocked: true)
         case "terms": LegalSheet(document: .terms)
         case "privacy": LegalSheet(document: .privacy)
         case "deleteaccount": DeleteAccountView()

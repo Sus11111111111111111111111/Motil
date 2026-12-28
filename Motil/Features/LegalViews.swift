@@ -127,7 +127,8 @@ struct LegalPage: View {
                 VStack(alignment: .leading, spacing: 8) {
                     // Apart, so the number also comes first in Arabic.
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(i + 1).")
+                        // The invisible mark puts the dot after the number when read right to left.
+                        Text(Language.isArabic ? "\(i + 1).\u{200F}" : "\(i + 1).")
                         Text(section.title)
                     }
                     .font(.app(.headline))
