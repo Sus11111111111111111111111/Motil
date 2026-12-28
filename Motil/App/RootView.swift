@@ -127,6 +127,8 @@ private struct TopBar: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: .top)
         }
+        // Four pills have to fit in one row, so they stop growing at a comfortable size.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .sensoryFeedback(.selection, trigger: tab)
     }
 

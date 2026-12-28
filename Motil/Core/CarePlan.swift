@@ -31,6 +31,8 @@ struct CarePlan: Equatable {
         /// What usually happens, in one line.
         var outlook: String
         var focus: RecoveryStage?
+        /// Shown when there are no step-by-step stages.
+        var note: String
         var needsClinician: Bool
     }
 
@@ -59,7 +61,7 @@ struct CarePlan: Equatable {
         let goals = zip(conditions, infos).map { condition, info in
             let custom = condition.customName ?? ""
             return Goal(id: condition.id.uuidString, name: custom.isEmpty ? info.name : custom, outlook: outlook(info.course),
-                        focus: RecoveryStages.stages(for: info.id).first, needsClinician: info.course == .clinicianLed)
+                        focus: RecoveryStages.stages(for: info.id).first, note: info.courseNote, needsClinician: info.course == .clinicianLed)
         }
         return CarePlan(goals: goals, steps: ranked.compactMap { CareTasks.byID[$0.element] }, forMinor: profile.isMinor)
     }

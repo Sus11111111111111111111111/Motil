@@ -70,7 +70,7 @@ struct LogDetailView: View {
                 Card { facts(log) }
                 StrainCard(log: log)
                 ForEach(AlertEngine.alerts(for: log, data: store.data)) { AlertCard(alert: $0) }
-                Button("Delete log", role: .destructive) { confirmDelete = true }
+                Button("Delete log", role: .destructive) { confirmDelete = true }.foregroundStyle(Theme.bad)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
         }

@@ -34,7 +34,7 @@ struct Dial: View {
                 context.stroke(arc(0, end, 86), with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2.8 * s, lineCap: .round))
                 dot(at(0, 86), 2.6, Theme.ink)
                 var tick = Path()
-                tick.move(to: at(end, 80))
+                tick.move(to: at(end, 86))
                 tick.addLine(to: at(end, 101))
                 context.stroke(tick, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 1.4 * s, lineCap: .round))
                 dot(at(end, 86), 5.2, Theme.ink)
@@ -79,7 +79,8 @@ struct DialCard: View {
                 Gradient.Stop(color: .white, location: 0.83),
             ], startPoint: .top, endPoint: .bottom))
             .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
-            .shadow(color: Theme.ink.opacity(0.045), radius: 9, y: 5)
+            .compositingGroup()
+            .shadow(color: Theme.ink.opacity(0.05), radius: 9, y: 5)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(caption): \(value) \(unit). \(footer)")
@@ -128,18 +129,32 @@ struct ReadingTile<Art: View>: View {
             Text(caption)
                 .font(.app(.caption, .medium))
                 .foregroundStyle(.muted)
-                .lineLimit(2)
+                .lineLimit(3)
                 .multilineTextAlignment(.leading)
                 .padding(.top, 2)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 190, maxHeight: .infinity, alignment: .topLeading)
 
         Group {
             if let wash { content.onWash(wash) } else { content.panel(26, fill: Theme.tile) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Two tiles side by side at the same height, or stacked when the text is very large.
+struct TilePair<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 12) { content }
+        } else {
+            HStack(alignment: .top, spacing: 12) { content }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -457,7 +472,8 @@ struct TraceStrip: View {
                 Text(bottomName).frame(maxHeight: .infinity)
             }
             .font(.mono(11, medium: true))
-            .padding(.leading, 14)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .padding(.leading, 12)
         }
         .frame(height: 136)
         .background(Color(hex: 0x102226).opacity(0.24), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -521,9 +537,9 @@ struct Orb: View {
         .foregroundStyle(dark ? Color.white : Theme.ink)
         .padding(6)
         .frame(width: size, height: size)
-        .background(dark ? Theme.ink : Color.white.opacity(0.97), in: Circle())
+        .background { Circle().fill(dark ? Theme.ink : Color.white.opacity(0.97)).shadow(color: Theme.ink.opacity(dark ? 0.24 : 0.07), radius: dark ? 11 : 8, y: dark ? 9 : 5) }
         .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: dark ? 0 : 1))
-        .shadow(color: Theme.ink.opacity(dark ? 0.24 : 0.06), radius: dark ? 11 : 8, y: dark ? 9 : 5)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .contentShape(Circle())
         .accessibilityElement(children: .combine)
     }

@@ -78,7 +78,7 @@ struct WashFill: View {
                         .blur(radius: cloud.blur * blur * 0.7)
                         .offset(x: cloud.frame.minX * x, y: cloud.frame.minY * y)
                 }
-                Grain().opacity(0.55)
+                Grain().opacity(0.42)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .clipped()

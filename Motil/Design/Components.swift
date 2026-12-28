@@ -16,9 +16,9 @@ struct Card<Content: View>: View {
 extension View {
     func panel(_ radius: CGFloat = Theme.corner, fill: Color = Theme.card.opacity(0.96)) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(fill, in: shape)
+        // The shadow sits on the surface alone, or every chip and letter inside would cast one too.
+        return background { shape.fill(fill).shadow(color: Theme.ink.opacity(0.05), radius: 9, y: 5) }
             .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
-            .shadow(color: Theme.ink.opacity(0.045), radius: 9, y: 5)
     }
 
     /// White text on one of the color washes, with a trace of shadow so small print stays readable.
@@ -26,8 +26,11 @@ extension View {
         foregroundStyle(Color.white)
             .environment(\.washInk, .white)
             .shadow(color: Theme.ink.opacity(0.28), radius: 2.5, y: 0.5)
-            .background { WashSurface(wash: wash, radius: radius) }
-            .shadow(color: Theme.ink.opacity(0.08), radius: 10, y: 6)
+            .background {
+                WashSurface(wash: wash, radius: radius)
+                    .compositingGroup()
+                    .shadow(color: Theme.ink.opacity(0.12), radius: 10, y: 6)
+            }
     }
 }
 
@@ -42,11 +45,20 @@ struct Page<Content: View>: View {
                 .padding(.bottom, 40)
                 .foregroundStyle(Theme.ink)
         }
-        #if DEBUG
-        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "bottom") ? .bottom : .top)
-        #endif
+        .debugAnchor()
         .scrollIndicators(.hidden)
         .background { Backdrop() }
+    }
+}
+
+extension View {
+    /// Lets the screenshot script open a page part of the way down. Does nothing in the real app.
+    @ViewBuilder func debugAnchor() -> some View {
+        #if DEBUG
+        defaultScrollAnchor(UnitPoint(x: 0.5, y: UserDefaults.standard.double(forKey: "scroll")))
+        #else
+        self
+        #endif
     }
 }
 
@@ -56,12 +68,12 @@ struct PageHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.app(.largeTitle))
-                .tracking(-0.8)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
+            ViewThatFits(in: .horizontal) {
+                Text(title).font(.app(.largeTitle)).tracking(-0.8).lineLimit(1)
+                Text(title).font(.custom("Outfit-Regular", size: 34, relativeTo: .largeTitle)).tracking(-0.8).lineLimit(1)
+                Text(title).font(.app(.title)).tracking(-0.5)
+            }
+            .accessibilityAddTraits(.isHeader)
             Text(detail).font(.app(.footnote)).foregroundStyle(.muted)
         }
         .padding(.top, 10)
@@ -170,8 +182,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.app(.headline))
             .foregroundStyle(onWash ? Theme.ink : Color.white)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(onWash ? Color.white : Theme.ink, in: Capsule())
-            .shadow(color: Theme.ink.opacity(0.16), radius: 12, y: 8)
+            .background { Capsule().fill(onWash ? Color.white : Theme.ink).shadow(color: Theme.ink.opacity(0.18), radius: 12, y: 8) }
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
     }

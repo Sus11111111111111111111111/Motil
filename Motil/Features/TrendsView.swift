@@ -46,13 +46,15 @@ struct TrendsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 12)], spacing: 12) {
+                TilePair {
                     ReadingTile(title: "Form", wash: nil, value: share.map { "\($0)" } ?? "–", unit: share == nil ? "" : "%",
                                 caption: "in the typical range") { VisitMap(typical: typical) }
                     ReadingTile(title: "Toilet time", wash: .coral, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
                                 caption: minutes.isEmpty ? "No timed visits" : (over == 0 ? "All under your limit" : "\(over) of \(minutes.count) over your limit")) {
                         LimitSlider(progress: (minutes.mean ?? 0) / limit)
                     }
+                }
+                TilePair {
                     ReadingTile(title: "Usual time", wash: nil, value: usual.map(clock) ?? "–",
                                 caption: usual == nil ? "Shows after a few logs" : "Midnight to midnight") { DayTrace(hours: hours) }
                     ReadingTile(title: "Easy visits", wash: .lagoon, value: easyShare.map { "\($0)" } ?? "–", unit: easyShare == nil ? "" : "%",

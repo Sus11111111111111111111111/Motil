@@ -295,7 +295,7 @@ struct ConditionView: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .frame(maxWidth: .infinity)
-                Button("Remove", role: .destructive) { confirmDelete = true }.frame(maxWidth: .infinity, minHeight: 44)
+                Button("Remove", role: .destructive) { confirmDelete = true }.foregroundStyle(Theme.bad).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .navigationTitle(store.data.conditions.first { $0.id == conditionID }?.displayName ?? "")

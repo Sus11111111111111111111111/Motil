@@ -29,6 +29,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
             }
+            .debugAnchor()
             Button(step == .plan ? "Start my plan" : (step == .welcome ? "Get started" : (step == .permissions ? "Make my plan" : "Continue"))) {
                 if step == .plan { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, conditionIDs: orderedPicks, medications: medications) } else { addOther(); move(1) }
             }
@@ -148,6 +149,8 @@ struct OnboardingView: View {
                     Text(goal.outlook).font(.app(.subheadline, .semibold))
                     if let focus = goal.focus {
                         Text("First: \(focus.title.lowercased()). \(focus.detail)").font(.app(.subheadline, .medium))
+                    } else {
+                        Text(goal.note).font(.app(.subheadline, .medium))
                     }
                     if goal.needsClinician { Text("This one needs a clinician. The plan helps in between visits.").font(.app(.subheadline, .medium)) }
                 }

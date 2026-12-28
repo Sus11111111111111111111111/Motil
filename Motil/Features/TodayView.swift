@@ -18,7 +18,7 @@ struct TodayView: View {
                 HStack(spacing: 12) { orbs; visitTile.frame(minWidth: 140) }
                 VStack(spacing: Theme.gap) { orbs; visitTile }
             }
-            HStack(alignment: .top, spacing: 12) { intakeTiles }
+            TilePair { intakeTiles }
             streakRow
             PlanCard(open: openCare)
             recovery
@@ -105,7 +105,7 @@ struct TodayView: View {
                      low: "0", high: "100", footer: score.label)
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    PanelTitle(text: "What makes it up", note: "of 100%")
+                    PanelTitle(text: "What makes it up")
                     let weakest = score.parts.min { $0.value < $1.value }
                     ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, part in
                         SpectrumRow(name: part.name, progress: part.value, value: "\(Int((part.value * 100).rounded()))%",
@@ -140,7 +140,7 @@ struct GutHero: View {
                         FocusRings().frame(width: 96, height: 96).position(x: w * 0.585, y: h * 0.70)
                         pin("Next up", tint: Theme.coral).position(x: w * 0.80, y: h * 0.655)
                         marker(tint: Theme.sky).position(x: w * 0.275, y: h * 0.42)
-                        pin("\(Int(forecast.transitHours.rounded())) h journey", tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
+                        pin("\(Int(forecast.transitHours.rounded())) h transit", tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
                         marker(tint: Theme.ink).position(x: w * 0.615, y: h * 0.165)
                         pin("Stomach", tint: Theme.ink).position(x: w * 0.79, y: h * 0.135)
                     }
@@ -158,7 +158,7 @@ struct GutHero: View {
     private var readout: some View {
         VStack(spacing: 8) {
             MonoLabel(text: "Your next stool", color: Theme.ink.opacity(0.7))
-            BigNumber(value: "\(forecast.form.rawValue)", unit: forecast.form.title.lowercased(), size: 60)
+            BigNumber(value: "Type \(forecast.form.rawValue)", size: 60)
             StatusPill(text: "\(forecast.headline) · \(forecast.confidence.rawValue.lowercased()) confidence")
         }
         .padding(.horizontal, 24)
@@ -175,6 +175,7 @@ struct GutHero: View {
     private func pin(_ text: String, tint: Color) -> some View {
         Text(text.uppercased())
             .font(.mono(10.5, medium: true))
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .fixedSize()
             .foregroundStyle(tint == Theme.coral ? Color(hex: 0xBF4A32) : (tint == Theme.sky ? Theme.blue : Theme.ink))
             .padding(.horizontal, 10)
