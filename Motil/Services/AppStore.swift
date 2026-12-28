@@ -22,10 +22,13 @@ final class AppStore {
     @ObservationIgnored private var canSave = false
     @ObservationIgnored let health = HealthService()
     @ObservationIgnored let notifications = NotificationService()
+    let cloud = CloudSync()
 
     init(storage: Storage? = .standard) {
         self.storage = storage
         load()
+        cloud.read = { [weak self] in self.flatMap { $0.canSave ? $0.data : nil } }
+        cloud.write = { [weak self] in self?.receive($0) ?? false }
     }
 
     /// For the sample-data mode used by screenshots. Nothing is written to disk.
@@ -42,11 +45,13 @@ final class AppStore {
         switch storage.load() {
         case .empty:
             canSave = true
+            cloud.dataWasLost(newInstall: true)
         case .loaded(let saved):
             data = saved
             canSave = true
         case .recovered:
             canSave = true
+            cloud.dataWasLost(newInstall: false)
             notice = "Your saved data couldn't be read, so Motil started fresh. The old file was kept on this device."
         case .unavailable:
             canSave = false
@@ -57,13 +62,27 @@ final class AppStore {
     private func change(_ edit: (inout AppData) -> Void) {
         edit(&data)
         guard let storage, canSave else { return }
-        do { try storage.save(data) } catch {
+        do {
+            try storage.save(data)
+            cloud.dataChanged()
+        } catch {
             notice = "Your last change couldn't be saved. Check that your device has free space."
         }
     }
 
+    /// Takes in data merged from the person's other devices. Kept only if it can be saved.
+    private func receive(_ merged: AppData) -> Bool {
+        guard let storage, canSave, (try? storage.save(merged)) != nil else { return false }
+        data = merged
+        // The log on screen may have been deleted on another device.
+        if case .result(let id) = flow, !merged.stools.contains(where: { $0.id == id }) { flow = nil }
+        Task { await notifications.refresh(data) }
+        return true
+    }
+
     func becameActive() async {
         if storage != nil && !canSave { load() }
+        if canSave { cloud.start() }
         await notifications.refresh(data)
         await refreshHealth()
     }

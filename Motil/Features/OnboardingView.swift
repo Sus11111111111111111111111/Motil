@@ -13,6 +13,8 @@ struct OnboardingView: View {
     @State private var otherMeds: [String] = []
     @State private var newMed = ""
     @State private var healthProblem: String?
+    @State private var signInNote: String?
+    @State private var isSigningIn = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,6 +43,15 @@ struct OnboardingView: View {
             .opacity(step == .about && profile.fiberGroup == .unspecified ? 0.35 : 1)
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
+            if step == .welcome && CloudSync.isAvailable { signInRow }
+        }
+        .onChange(of: store.cloud.status) { _, new in
+            // If this account has a plan already, the main screen has taken over by now.
+            switch new {
+            case .upToDate: signInNote = "You're signed in. There's nothing saved in this account yet, so let's set up Motil."
+            case .problem(let text): signInNote = text
+            default: break
+            }
         }
         .foregroundStyle(Theme.ink)
         .background { Backdrop() }
@@ -54,6 +65,28 @@ struct OnboardingView: View {
             }
         }
         #endif
+    }
+
+    private var signInRow: some View {
+        VStack(spacing: 8) {
+            if let signInNote { Text(signInNote).font(.app(.footnote)).foregroundStyle(.muted).multilineTextAlignment(.center) }
+            if store.cloud.status == .syncing {
+                Text("Getting your logs").font(.app(.subheadline)).foregroundStyle(.muted).frame(minHeight: 44)
+            } else if !store.cloud.isSignedIn {
+                Button("Already use Motil? Sign in with Google") {
+                    isSigningIn = true
+                    Task {
+                        signInNote = await store.cloud.signIn()
+                        isSigningIn = false
+                    }
+                }
+                .font(.app(.subheadline, .medium))
+                .frame(minHeight: 44)
+                .disabled(isSigningIn)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
     }
 
     private var orderedPicks: [String] { ConditionLibrary.all.map(\.id).filter(picked.contains) }

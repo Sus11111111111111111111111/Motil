@@ -1,6 +1,6 @@
 # Motil
 
-An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no accounts. Uses Firebase for basic usage data; logs and Apple Health data are never sent.
+An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no account needed. Signing in with Google is optional and syncs logs between devices through Firestore. Firebase also gets basic usage data. Apple Health data is never sent.
 
 ## Get the IPA
 
@@ -15,6 +15,8 @@ The IPA isn't signed for a device. Sign it with your own certificate, or let a t
 ## Firebase
 
 Download `GoogleService-Info.plist` from the Firebase console. On a Mac, put it in the `Motil` folder. For GitHub builds, paste its contents into a repository secret named `GOOGLE_SERVICE_INFO` (*Settings > Secrets and variables > Actions*). Git ignores the file. Without it the app still works, with Firebase off.
+
+Syncing needs the Google provider turned on under *Authentication*, and the rules in `firestore.rules` published under *Firestore > Rules*. They let each person reach only their own records at `users/{uid}/records`.
 
 ## Layout
 

@@ -9,10 +9,14 @@ struct SettingsView: View {
     @State private var notificationsAllowed = true
     @State private var alarmRefused = false
     @State private var healthProblem: String?
+    @State private var signInProblem: String?
+    @State private var isSigningIn = false
+    @State private var confirmSignOut = false
 
     var body: some View {
         NavigationStack {
             Form {
+                if CloudSync.isAvailable { accountSection }
                 Section("You") {
                     TextField("Name", text: field(\.name))
                     Picker("Age", selection: field(\.age)) {
@@ -58,9 +62,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Your data")
                 } footer: {
-                    Text(AppDelegate.canStartFirebase
-                         ? "Your logs and Apple Health data stay on this device and in your own backups. Motil has no account. It sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase."
-                         : "Everything stays on this device and in your own backups. Motil has no account and no server.")
+                    Text(privacyNote)
                 }
                 Section { NavigationLink("Sources") { SourcesView() } } footer: {
                     Text("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")
@@ -78,9 +80,64 @@ struct SettingsView: View {
             .confirmationDialog("Erase everything?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase all data", role: .destructive) { dismiss(); store.eraseEverything() }
             } message: {
-                Text("This deletes every log, medicine and setting. It can't be undone.")
+                Text(store.cloud.isSignedIn
+                     ? "This deletes every log, medicine and setting here, online and on your other devices. It can't be undone."
+                     : "This deletes every log, medicine and setting. It can't be undone.")
             }
         }
+    }
+
+    private var accountSection: some View {
+        Section {
+            if store.cloud.isSignedIn {
+                LabeledContent("Google", value: store.cloud.email ?? "Signed in")
+                switch store.cloud.status {
+                case .upToDate: LabeledContent("Sync", value: "Up to date")
+                case .problem: Button("Try syncing again") { store.cloud.start() }
+                default: LabeledContent("Sync", value: "Syncing")
+                }
+                Button("Sign out") { confirmSignOut = true }
+            } else {
+                Button { signIn() } label: { Label("Sign in with Google", systemImage: "person.crop.circle") }.disabled(isSigningIn)
+            }
+        } header: {
+            Text("Account")
+        } footer: {
+            if case .problem(let text) = store.cloud.status {
+                Text(text)
+            } else {
+                Text(signInProblem ?? "Signing in keeps your logs, medicines and plan the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
+            }
+        }
+        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign out and keep my logs here") { store.cloud.signOut() }
+            // Only offered when everything has been sent, so nothing can be lost.
+            if store.cloud.status == .upToDate {
+                Button("Sign out and remove my logs from this device", role: .destructive) {
+                    dismiss()
+                    store.cloud.signOut()
+                    store.eraseEverything()
+                }
+            }
+        } message: {
+            Text("Your synced logs stay online for when you sign in again.")
+        }
+    }
+
+    private func signIn() {
+        isSigningIn = true
+        Task {
+            signInProblem = await store.cloud.signIn()
+            isSigningIn = false
+        }
+    }
+
+    private var privacyNote: String {
+        guard AppDelegate.canStartFirebase else { return "Everything stays on this device and in your own backups. Motil has no server." }
+        let usage = " Motil sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase."
+        return (store.cloud.isSignedIn
+                ? "Your logs are on this device and in your Motil account. Apple Health data stays on this device."
+                : "Your logs and Apple Health data stay on this device and in your own backups.") + usage
     }
 
     @ViewBuilder private var healthSection: some View {
