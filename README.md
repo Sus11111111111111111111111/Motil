@@ -1,6 +1,6 @@
 # Motil
 
-An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI. People sign in with Google or an email and password, and Firestore keeps their logs the same on all their devices. Firebase also gets basic usage data. Apple Health data is never sent.
+An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI. People sign in with Google or an email and password, and Firestore keeps their logs the same on all their devices. Firebase gets basic usage data only from people who turn that on. Apple Health data is never sent.
 
 ## Get the IPA
 
@@ -30,7 +30,7 @@ Accounts need the Google and Email/Password providers turned on under *Authentic
 
 ## Accounts
 
-With the Firebase config in place, people have to sign in before they can use the app: with Google, or with an email and password. Signing in needs a connection once. Settings has *Change email* and *Reset password*, which both work through a link by email. A copy built without the config has no accounts and opens straight away.
+With the Firebase config in place, people have to sign in before they can use the app: with Google, or with an email and password. Signing in needs a connection once. Settings has *Change email* and *Reset password*, which both work through a link by email, and *Delete my account*, which removes everything stored online. A copy built without the config has no accounts and opens straight away.
 
 ## Languages
 
@@ -39,6 +39,12 @@ English and Arabic, right to left. Sentences are written in English in the code 
 ## Baby mode
 
 For children of 2 and under: diapers, feeds, care by age and warning signs. It has its own logs, and follows one child at a time.
+
+## Terms, privacy and consent
+
+Before anything else, people accept the terms of use, agree to their health details being kept, and confirm that Motil isn't a doctor. The texts are in `Motil/Core/Legal.swift`, in English and Arabic. Raise `Legal.version` after an important change, and everyone is asked again. Each acceptance is saved with the person's logs.
+
+The name and contact address shown in the texts come from two optional Info.plist values, `MotilOperator` and `MotilContact`. Add them to the packaged app before sending it out. The texts haven't been checked by a lawyer.
 
 ## What the app doesn't do
 

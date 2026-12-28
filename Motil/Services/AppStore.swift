@@ -84,8 +84,10 @@ final class AppStore {
     func becameActive() async {
         if storage != nil && !canSave { load() }
         if canSave { countOpening() }
-        cloud.start()
-        Task { await cloud.refreshAccount() }
+        if !needsConsent {
+            cloud.start()
+            Task { await cloud.refreshAccount() }
+        }
         await notifications.refresh(data)
         await refreshHealth()
     }
@@ -94,6 +96,25 @@ final class AppStore {
     private func countOpening() {
         var copy = data
         if copy.countOpening() { change { $0 = copy } }
+    }
+
+    // MARK: Terms
+
+    /// Nothing goes online before the current terms are accepted.
+    var needsConsent: Bool { (storage == nil || canSave) && data.consent == nil }
+
+    func agree(byGuardian: Bool, statistics: Bool) {
+        change { $0.consentList.append(Consent(version: Legal.version, date: Date(), byGuardian: byGuardian, language: Language.current.rawValue)) }
+        UsageStatistics.isOn = statistics
+        cloud.start()
+    }
+
+    /// Returns what went wrong, or nil once the account and everything on this device is gone.
+    func deleteAccount(password: String) async -> String? {
+        if let problem = await cloud.deleteAccount(password: password) { return problem }
+        UsageStatistics.isOn = false
+        eraseEverything()
+        return nil
     }
 
     // MARK: Language
@@ -302,10 +323,15 @@ final class AppStore {
         }
     }
 
-    func eraseEverything() {
-        change { $0 = AppData() }
+    /// The agreement stays when the same person starts over, and goes when the device is for someone else.
+    func eraseEverything(keepingAgreement: Bool = false) {
+        change { data in
+            let consents = data.consents
+            data = AppData()
+            if keepingAgreement { data.consents = consents }
+        }
         healthDays = []
-        try? FileManager.default.removeItem(at: Export.fileURL)
+        for url in [Export.fileURL, Export.copyURL] { try? FileManager.default.removeItem(at: url) }
         notifications.endSession()
         flow = nil
         Task { await notifications.refresh(data) }

@@ -11,6 +11,9 @@ struct SettingsView: View {
     @State private var healthProblem: String?
     @State private var accountResult: Note?
     @State private var changingEmail = false
+    @State private var deletingAccount = false
+    @State private var copyURL: URL?
+    @State private var statistics = UsageStatistics.isOn
     @State private var confirmReset = false
     @State private var confirmSignOut = false
     @State private var editingBaby: Baby?
@@ -39,19 +42,36 @@ struct SettingsView: View {
                 if store.data.profile.onboarded { healthSection }
                 RowGroup(tr("Your data"), note: privacyNote) {
                     if let exportURL {
-                        ShareLink(item: exportURL) {
-                            HStack(spacing: 12) {
-                                Icon("share", size: 18)
-                                Text(tr("Export logs (CSV)"))
-                                Spacer(minLength: 0)
-                            }
-                            .frame(minHeight: 40)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                        share(exportURL, tr("Export logs (CSV)"))
+                        Hairline()
+                    }
+                    if let copyURL {
+                        share(copyURL, tr("Export everything (JSON)"))
+                        Hairline()
+                    }
+                    if AppDelegate.canStartFirebase {
+                        SwitchRow(tr("Share usage statistics"), isOn: $statistics).onChange(of: statistics) { _, on in UsageStatistics.isOn = on }
                         Hairline()
                     }
                     ActionRow(tr("Erase all data"), icon: "trash-2", tint: Theme.bad) { confirmErase = true }
+                }
+                RowGroup(tr("Terms and privacy"), note: agreementNote) {
+                    ForEach(Legal.Document.allCases) { document in
+                        if document != .terms { Hairline() }
+                        NavigationLink { LegalPage(document: document).screen(document.title) } label: {
+                            HStack {
+                                IconText(document.title, icon: document == .terms ? "scroll-text" : "shield", size: 18)
+                                Spacer()
+                                ArrowDot()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let contact = Legal.contact {
+                        Hairline()
+                        ValueRow(tr("Contact"), contact)
+                    }
                 }
                 RowGroup(note: tr("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")) {
                     NavigationLink { SourcesView() } label: {
@@ -75,13 +95,14 @@ struct SettingsView: View {
         .dialog(tr("Erase everything?"), isPresented: $confirmErase, message: store.cloud.isSignedIn
                 ? tr("This deletes every log, medicine and setting here, online and on your other devices. It can't be undone.")
                 : tr("This deletes every log, medicine and setting. It can't be undone."), actions: [
-            DialogAction(title: tr("Erase all data"), destructive: true) { dismiss(); store.eraseEverything() },
+            DialogAction(title: tr("Erase all data"), destructive: true) { dismiss(); store.eraseEverything(keepingAgreement: true) },
         ])
         .sheet(item: $editingBaby) { BabySetupView(baby: $0).panelSheet() }
         .dialog(tr("Remove the baby?"), isPresented: $confirmRemoveBaby, message: tr("This deletes every diaper, feed and condition of your baby. It can't be undone."), actions: [
             DialogAction(title: tr("Remove"), destructive: true) { dismiss(); store.removeBaby() },
         ])
         .sheet(isPresented: $changingEmail) { ChangeEmailView().panelSheet() }
+        .sheet(isPresented: $deletingAccount) { DeleteAccountView().panelSheet() }
         .dialog(tr("Reset your password?"), isPresented: $confirmReset, message: tr("We'll email you a link to choose a new one. After that, every device asks you to sign in again. Your logs stay."), actions: [
             DialogAction(title: tr("Send the link")) { resetPassword() },
         ])
@@ -149,6 +170,8 @@ struct SettingsView: View {
                 }
                 Hairline()
                 ActionRow(tr("Sign out"), icon: "log-out") { confirmSignOut = true }
+                Hairline()
+                ActionRow(tr("Delete my account"), icon: "trash-2", tint: Theme.bad) { deletingAccount = true }
             }
         }
     }
@@ -172,6 +195,25 @@ struct SettingsView: View {
         return choices
     }
 
+    private var agreementNote: String {
+        guard let consent = store.data.consent else { return "" }
+        let day = consent.date.shown(date: .long, time: .omitted)
+        return (consent.byGuardian ? tr("A parent or guardian agreed on \(day).") : tr("You agreed on \(day).")) + " " + tr("To take back your consent, delete your account.")
+    }
+
+    private func share(_ url: URL, _ title: String) -> some View {
+        ShareLink(item: url) {
+            HStack(spacing: 12) {
+                Icon("share", size: 18)
+                Text(title)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func resetPassword() {
         let email = store.cloud.email ?? ""
         Task {
@@ -190,7 +232,7 @@ struct SettingsView: View {
 
     private var privacyNote: String {
         guard AppDelegate.canStartFirebase else { return tr("Everything stays on this device and in your own backups. Motil has no server.") }
-        let usage = tr(" Motil sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase.")
+        let usage = statistics ? tr(" Motil sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase.") : ""
         return (store.cloud.isSignedIn
                 ? tr("Your logs are on this device and in your Motil account. Apple Health data stays on this device.")
                 : tr("Your logs and Apple Health data stay on this device and in your own backups.")) + usage
@@ -241,6 +283,7 @@ struct SettingsView: View {
     }
 
     private func makeExport() {
+        if (try? Export.copy(store.data).write(to: Export.copyURL, options: [.atomic, .completeFileProtection])) != nil { copyURL = Export.copyURL }
         guard store.data.isBabyMode ? !(store.data.diaperLogs.isEmpty && store.data.feedLogs.isEmpty) : !store.data.stools.isEmpty else { return }
         let url = Export.fileURL
         if (try? Data((store.data.isBabyMode ? Export.babyCSV(store.data) : Export.csv(store.data)).utf8).write(to: url, options: [.atomic, .completeFileProtection])) != nil { exportURL = url }

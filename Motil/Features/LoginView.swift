@@ -55,6 +55,7 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
                 Text(tr("Your logs are stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included. Under 18? Use a parent's or guardian's email."))
                     .font(.app(.footnote)).foregroundStyle(.muted)
+                LegalLinks()
             }
             .padding(24)
             .readableWidth(520)

@@ -50,6 +50,8 @@ final class CloudSync {
     @ObservationIgnored private let login = GoogleLogin()
     @ObservationIgnored private var watcher: AuthStateDidChangeListenerHandle?
     @ObservationIgnored private var isSigningOut = false
+    /// Google's window closing makes the app active again, which would start syncing in the middle of a deletion.
+    @ObservationIgnored private var isDeleting = false
     @ObservationIgnored private lazy var database: Firestore = {
         let database = Firestore.firestore()
         let settings = database.settings
@@ -167,6 +169,49 @@ final class CloudSync {
         status = .signedOut
     }
 
+    /// Deletes everything stored online for this account, then the account. Returns what went wrong, or nil.
+    func deleteAccount(password: String) async -> String? {
+        guard AppDelegate.canStartFirebase, let user = Auth.auth().currentUser else { return tr("Sign in again first.") }
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            // Firebase only deletes an account right after a fresh sign-in.
+            if usesPassword {
+                _ = try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: user.email ?? "", password: password))
+            } else {
+                guard let clientID = FirebaseApp.app()?.options.clientID, let tokens = try await login.signIn(clientID: clientID) else { return tr("Nothing was deleted, because Google didn't confirm that it's you.") }
+                _ = try await user.reauthenticate(with: GoogleAuthProvider.credential(withIDToken: tokens.id_token, accessToken: tokens.access_token))
+            }
+        } catch {
+            return Self.explainLogin(error)
+        }
+        stop()
+        isSigningOut = true
+        defer { isSigningOut = false }
+        do {
+            while true {
+                let page = try await collection(user.uid).limit(to: 300).getDocuments(source: .server)
+                if page.documents.isEmpty { break }
+                let batch = database.batch()
+                for document in page.documents { batch.deleteDocument(document.reference) }
+                try await batch.commit()
+            }
+            try await user.delete()
+        } catch {
+            // Part of it may be gone. Starting over sends what's on this device again, so nothing is lost.
+            forget()
+            isDeleting = false
+            start()
+            return tr("Your account couldn't be deleted. Your logs are still here. Check your connection and try again. \(error.localizedDescription)")
+        }
+        forget()
+        Self.owner = nil
+        signedOutNote = nil
+        email = nil
+        status = .signedOut
+        return nil
+    }
+
     private static func explainLogin(_ error: Error) -> String {
         let error = error as NSError
         guard error.domain == "FIRAuthErrorDomain" else { return tr("Couldn't sign in. \(error.localizedDescription)") }
@@ -179,6 +224,7 @@ final class CloudSync {
         case 17010: return tr("Too many tries. Wait a few minutes, then try again.")
         case 17014, 17021: return tr("Sign in again first.")
         case 17020: return tr("There's no internet connection. Signing in needs one, but only the first time.")
+        case 17024: return tr("That's a different Google account. Choose the one you use for Motil.")
         case 17026, 17211: return tr("This password is too easy to guess. Choose a longer one.")
         case 17995: return tr("iOS wouldn't store the sign-in. This can happen when the app was signed without keychain access. Sign the app again and retry.")
         default: return tr("Couldn't sign in. \(error.localizedDescription)")
@@ -248,7 +294,7 @@ final class CloudSync {
     /// Safe to call often. Picks up where it left off, and tries again after a problem.
     func start() {
         defer { hasChecked = true }
-        guard AppDelegate.canStartFirebase, listener == nil else { return }
+        guard AppDelegate.canStartFirebase, listener == nil, !isDeleting else { return }
         guard let user = Auth.auth().currentUser else { return }
         if isFreshInstall {
             // iOS keeps the sign-in after an app is deleted. A new install should ask again.

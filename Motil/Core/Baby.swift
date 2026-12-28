@@ -21,6 +21,8 @@ struct Baby: Codable, Equatable, Identifiable {
     var name = ""
     var birthDate: Date
     var milk: Milk = .breast
+    /// When a parent or guardian confirmed that they are one.
+    var guardianAgreed: Date?
 
     func days(at date: Date = Date(), _ calendar: Calendar = .app) -> Int { max(0, Day.between(birthDate, date, calendar)) }
     func months(at date: Date = Date(), _ calendar: Calendar = .app) -> Int {

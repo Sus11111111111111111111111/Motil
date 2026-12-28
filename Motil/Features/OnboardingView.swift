@@ -37,9 +37,9 @@ struct OnboardingView: View {
                 if step == .baby { store.save(baby) } else if step == .permissions { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, conditionIDs: picked, medications: medications) } else { addOther(); move(1) }
             }
             .buttonStyle(PrimaryButtonStyle())
-            // Sex sets the fiber goal, so it has to be answered.
-            .disabled(step == .about && profile.fiberGroup == .unspecified)
-            .opacity(step == .about && profile.fiberGroup == .unspecified ? 0.35 : 1)
+            // Sex sets the fiber goal, and a baby needs a guardian's agreement.
+            .disabled(isStuck)
+            .opacity(isStuck ? 0.35 : 1)
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
         }
@@ -56,6 +56,10 @@ struct OnboardingView: View {
             }
         }
         #endif
+    }
+
+    private var isStuck: Bool {
+        step == .about && profile.fiberGroup == .unspecified || step == .baby && baby.guardianAgreed == nil
     }
 
     private var medications: [UserMedication] {
@@ -119,6 +123,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             heading(tr("Your baby"), tr("The birth date sets what's normal, what helps and when to call a doctor."))
             BabyFields(baby: $baby)
+            GuardianCheck(baby: $baby)
             Text(tr("Motil can't examine your baby. If you're worried, call your child's doctor.")).font(.app(.footnote)).foregroundStyle(.muted)
         }
     }

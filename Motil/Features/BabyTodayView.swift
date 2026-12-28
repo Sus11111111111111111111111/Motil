@@ -124,6 +124,7 @@ struct BabyGutHero: View {
                         MonoLabel(text: tr("The last feed is in the"), color: Theme.ink.opacity(0.7))
                         Text(place.part.title).font(.app(.title)).multilineTextAlignment(.center)
                         StatusPill(text: tr("\(last.meal.title), \(Format.moment(last.meal.date))"))
+                        LiveLine(journey: last)
                     }
                 } else {
                     Text(tr("Log a feed to follow it through the body")).font(.app(.subheadline)).foregroundStyle(.muted)

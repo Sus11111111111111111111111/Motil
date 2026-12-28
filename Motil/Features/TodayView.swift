@@ -222,6 +222,7 @@ struct GutHero: View {
                     ArrowDot()
                 }
                 .padding(.top, -26)
+                if let last { LiveLine(journey: last).multilineTextAlignment(.center).padding(.top, 8) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(last.map { "\(tr("Where your food is")). \($0.meal.title): \($0.place(at: time.date).part.title)" } ?? tr("Log food to see where it is"))

@@ -6,6 +6,7 @@ enum SampleData {
     static func make(now: Date = Date()) -> AppData {
         var d = AppData()
         d.profile.name = "Sam"
+        d.consents = [Consent(version: Legal.version, date: now, byGuardian: false, language: "en")]
         d.profile.onboarded = true
         d.profile.age = 34
         d.profile.fiberGroup = .men

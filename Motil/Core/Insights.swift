@@ -58,6 +58,15 @@ enum Insights {
 
 enum Export {
     static var fileURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Motil logs.csv") }
+    static var copyURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Motil copy.json") }
+
+    /// Everything Motil keeps about someone, in a form that other software can read.
+    static func copy(_ data: AppData) throws -> Data {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return try e.encode(data)
+    }
 
     /// The baby's diapers and feeds, in one list by time.
     static func babyCSV(_ data: AppData) -> String {

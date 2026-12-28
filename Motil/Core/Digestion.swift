@@ -29,6 +29,22 @@ enum GutPart: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Typical length in an adult, in centimeters. Food is mixed in the stomach rather than carried along, so that one doesn't count.
+    var length: Double {
+        switch self {
+        case .gullet, .duodenum: return 25
+        case .stomach: return 0
+        case .jejunum: return 200
+        case .ileum: return 300
+        case .ascending: return 20
+        case .transverse: return 50
+        case .descending: return 25
+        case .sigmoid: return 40
+        case .rectum: return 15
+        }
+    }
+    static let wholeLength = allCases.map(\.length).reduce(0, +)
+
     var isColon: Bool { [.ascending, .transverse, .descending, .sigmoid, .rectum].contains(self) }
     var order: Int { Self.allCases.firstIndex(of: self) ?? 0 }
 }
@@ -81,6 +97,34 @@ struct Journey: Identifiable, Equatable {
         return Place(part: .rectum, progress: 1, isWaiting: true)
     }
 
+    // MARK: Following it live
+
+    /// How far along, counted in parts: 2.5 is halfway through the third one.
+    func way(at now: Date) -> Double {
+        let place = place(at: now)
+        guard !place.isWaiting, !place.isOut, let i = stops.firstIndex(where: { $0.part == place.part }) else { return Double(stops.count) }
+        return Double(i) + place.progress
+    }
+
+    func place(way: Double) -> Place {
+        guard !stops.isEmpty else { return Place(part: .gullet, progress: 0) }
+        let i = min(max(0, Int(way)), stops.count - 1)
+        return Place(part: stops[i].part, progress: min(1, max(0, way - Double(i))))
+    }
+
+    /// Centimeters behind it so far, in an adult of typical size.
+    func distance(at now: Date) -> Double {
+        let place = place(at: now)
+        return stops.filter { $0.part.order < place.part.order }.map(\.part.length).reduce(0, +) + place.part.length * place.progress
+    }
+
+    /// Centimeters a minute. Zero while it's being mixed in the stomach or waiting to leave.
+    func speed(at now: Date) -> Double {
+        let place = place(at: now)
+        guard !place.isWaiting, !place.isOut, let stop = stops.first(where: { $0.part == place.part }) else { return 0 }
+        return place.part.length / max((stop.end - stop.start) * 60, 0.01)
+    }
+
     func date(of stop: Stop) -> Date { meal.date.addingTimeInterval(stop.start * 3600) }
 
     /// The next part and when it's due there.
@@ -88,6 +132,23 @@ struct Journey: Identifiable, Equatable {
         let place = place(at: now)
         guard !place.isOut, !place.isWaiting, let i = stops.firstIndex(where: { $0.part == place.part }), i + 1 < stops.count else { return nil }
         return (stops[i + 1].part, date(of: stops[i + 1]))
+    }
+}
+
+/// Plays hours of travel in a few seconds.
+struct Replay: Equatable {
+    var start: Date
+    var from = 0.0
+    /// Counted in parts, like `Journey.way`.
+    var to: Double
+    var seconds: Double
+
+    /// Nil once it's over.
+    func way(at now: Date) -> Double? {
+        let t = now.timeIntervalSince(start) / max(seconds, 0.01)
+        guard t < 1 else { return nil }
+        let eased = max(0, t) * max(0, t) * (3 - 2 * max(0, t))
+        return from + (to - from) * eased
     }
 }
 
@@ -258,7 +319,7 @@ enum Digestion {
         }
     }
 
-    static let sources = ["regions", "digestion", "absorption", "fatroute", "colonfiber", "caffeineuptake", "transit"]
+    static let sources = ["regions", "digestion", "absorption", "fatroute", "colonfiber", "caffeineuptake", "transit", "smalllength", "colonlength"]
     static let babySources = ["babypassage", "milkemptying", "digestion", "absorption", "fatroute"]
 }
 

@@ -620,6 +620,44 @@ final class BabyTests: XCTestCase {
     }
 }
 
+final class LegalTests: XCTestCase {
+    func testAgreementIsNeededOnceForEachVersion() {
+        var data = AppData()
+        XCTAssertNil(data.consent)
+        data.consentList = [Consent(version: Legal.version - 1, date: Date(), byGuardian: false, language: "en")]
+        XCTAssertNil(data.consent, "an old agreement doesn't cover new terms")
+        data.consentList.append(Consent(version: Legal.version, date: Date(), byGuardian: true, language: "ar"))
+        XCTAssertEqual(data.consent?.byGuardian, true)
+    }
+
+    func testAgreementSyncsAndTheFirstOneCounts() {
+        let early = Date(timeIntervalSince1970: 1_800_000_000), late = early.addingTimeInterval(86400)
+        var phone = AppData(), known: [String: String] = [:], tablet = AppData()
+        phone.consentList = [Consent(version: 1, date: early, byGuardian: false, language: "en")]
+        tablet.consentList = [Consent(version: 1, date: late, byGuardian: false, language: "en")]
+        Sync.apply(Sync.changes(phone, known: [:]), to: &tablet, known: &known)
+        XCTAssertEqual(tablet.consentList.map(\.date), [early])
+        XCTAssertTrue(Sync.changes(tablet, known: known).isEmpty)
+    }
+
+    func testTextsCoverWhatTheLawAsksFor() {
+        for document in Legal.Document.allCases {
+            XCTAssertEqual(Set(document.sections.map(\.title)).count, document.sections.count)
+            for section in document.sections { XCTAssertFalse(section.text.isEmpty); XCTAssertFalse(section.text.contains { $0.trimmingCharacters(in: .whitespaces).isEmpty }) }
+        }
+        let terms = Legal.plain(.terms), privacy = Legal.plain(.privacy)
+        for word in ["doesn't diagnose", "997", "guardian", "fraud, gross fault", "Kingdom of Saudi Arabia", "VAT"] { XCTAssertTrue(terms.contains(word), word) }
+        for word in ["72 hours", "outside the Kingdom", "explicit consent", "Google Firebase", "delete your account", "complain", "180 days"] { XCTAssertTrue(privacy.contains(word), word) }
+    }
+
+    func testCopyHoldsEverything() throws {
+        var data = AppData()
+        data.profile.name = "Sam"; data.setCondition("lactose", true)
+        let text = String(decoding: try Export.copy(data), as: UTF8.self)
+        XCTAssertTrue(text.contains("Sam")); XCTAssertTrue(text.contains("lactose"))
+    }
+}
+
 final class DigestionTests: XCTestCase {
     private let now = Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 15))!
     private func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }
@@ -651,6 +689,40 @@ final class DigestionTests: XCTestCase {
         XCTAssertTrue(journey.place(at: now.addingTimeInterval(40 * 3600)).isWaiting)
         XCTAssertNil(journey.next(after: now.addingTimeInterval(40 * 3600)))
         XCTAssertEqual(journey.next(after: now.addingTimeInterval(3600))?.part, .duodenum)
+    }
+
+    func testFollowingItLive() {
+        let meal = Meal(id: UUID(), date: now, names: ["Oats"], nutrients: [], kind: .solid)
+        let journey = Journey(meal: meal, stops: Digestion.stops(.solid, total: 28))
+        func at(_ hours: Double) -> Date { now.addingTimeInterval(hours * 3600) }
+        XCTAssertEqual(GutPart.wholeLength, 700)
+        // It only ever goes forward, and it moves every second except in the stomach.
+        var last = (way: -1.0, distance: -1.0)
+        for step in 0...600 {
+            let way = journey.way(at: at(Double(step) * 0.05)), distance = journey.distance(at: at(Double(step) * 0.05))
+            XCTAssertGreaterThanOrEqual(way, last.way); XCTAssertGreaterThanOrEqual(distance, last.distance)
+            last = (way, distance)
+        }
+        XCTAssertEqual(last.way, 10); XCTAssertEqual(last.distance, 700, accuracy: 0.001)
+        XCTAssertEqual(journey.speed(at: at(2)), 0)
+        XCTAssertEqual(journey.speed(at: at(40)), 0)
+        XCTAssertGreaterThan(journey.distance(at: at(6).addingTimeInterval(1)), journey.distance(at: at(6)))
+        XCTAssertEqual(journey.distance(at: at(6).addingTimeInterval(60)) - journey.distance(at: at(6)), journey.speed(at: at(6)), accuracy: 0.001)
+        // The way and the place say the same thing.
+        for hours in [0.01, 2, 5, 9, 20, 27] {
+            let place = journey.place(at: at(hours)), same = journey.place(way: journey.way(at: at(hours)))
+            XCTAssertEqual(place.part, same.part); XCTAssertEqual(place.progress, same.progress, accuracy: 0.0001)
+        }
+        XCTAssertEqual(journey.place(way: 10).part, .rectum)
+    }
+
+    func testReplayStartsAtTheMouthAndEndsWhereItShould() {
+        let replay = Replay(start: now, to: 4.5, seconds: 3)
+        XCTAssertEqual(replay.way(at: now), 0)
+        XCTAssertEqual(replay.way(at: now.addingTimeInterval(1.5))!, 2.25, accuracy: 0.001)
+        XCTAssertEqual(replay.way(at: now.addingTimeInterval(2.999))!, 4.5, accuracy: 0.01)
+        XCTAssertNil(replay.way(at: now.addingTimeInterval(3)))
+        XCTAssertEqual(replay.way(at: now.addingTimeInterval(-1)), 0)
     }
 
     func testMealsGroupAndStoolTakesOnlyWhatWasReady() {

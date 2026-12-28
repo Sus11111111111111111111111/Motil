@@ -121,6 +121,8 @@ enum Sources {
         s("galactosemia", "Galactosemia", "MedlinePlus", "https://medlineplus.gov/genetics/condition/galactosemia/"),
         s("calcium", "Calcium: fact sheet for consumers", "NIH Office of Dietary Supplements", "https://ods.od.nih.gov/factsheets/Calcium-Consumer/"),
         s("regions", "How to assess regional and whole gut transit time with wireless motility capsule", "Journal of Neurogastroenterology and Motility, 2014", "https://pubmed.ncbi.nlm.nih.gov/24840380/"),
+        s("smalllength", "Anatomy of the small intestine", "National Cancer Institute, SEER", "https://training.seer.cancer.gov/ugi/anatomy/intestine.html"),
+        s("colonlength", "Anatomy of colon and rectum", "National Cancer Institute, SEER", "https://training.seer.cancer.gov/colorectal/anatomy/"),
         s("digestion", "Your digestive system and how it works", "NIDDK", "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works"),
         s("absorption", "Physiology, small bowel", "StatPearls", "https://pubmed.ncbi.nlm.nih.gov/30335296/"),
         s("fatroute", "How fat travels from the gut to the blood: a review", "PubMed Central", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6396431"),

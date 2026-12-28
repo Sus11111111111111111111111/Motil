@@ -1,5 +1,26 @@
 import SwiftUI
 
+/// Counts every second since the meal, and down to the next part.
+struct LiveLine: View {
+    var journey: Journey
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { time in
+            let since = Format.clock(time.date.timeIntervalSince(journey.meal.date))
+            Group {
+                if let next = journey.next(after: time.date) {
+                    Text(tr("\(since) on its way, next part in about \(Format.clock(next.date.timeIntervalSince(time.date)))"))
+                } else {
+                    Text(tr("\(since) on its way"))
+                }
+            }
+            .font(.app(.footnote))
+            .monospacedDigit()
+            .foregroundStyle(.muted)
+        }
+    }
+}
+
 /// Opens the journey, and says where the last meal or feed is.
 struct JourneyLink: View {
     @Environment(AppStore.self) private var store
@@ -16,6 +37,7 @@ struct JourneyLink: View {
                             let place = last.place(at: time.date)
                             Text(last.meal.title).font(.app(.subheadline)).foregroundStyle(.muted)
                             StatusPill(text: place.isWaiting ? tr("Ready to come out") : place.part.title, dot: Color(hex: 0xF2B53A)).padding(.top, 4)
+                            LiveLine(journey: last).padding(.top, 2)
                         } else {
                             Text(baby ? tr("Log a feed to follow it through the body") : tr("Log food to see where it is")).font(.app(.subheadline)).foregroundStyle(.muted)
                         }
@@ -33,8 +55,10 @@ struct JourneyLink: View {
 /// Where each meal is in the body, what is happening to it, and where its nutrients are going.
 struct JourneyView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var baby = false
     @State private var picked: UUID?
+    @State private var plays = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { time in
@@ -42,12 +66,15 @@ struct JourneyView: View {
             let chosen = journeys.first { $0.id == picked } ?? journeys.first
             Page(fills: true) {
                 TwoColumns {
-                    GutPicture(figure: baby ? .baby : .adult, journeys: journeys, chosen: chosen)
+                    GutPicture(figure: baby ? .baby : .adult, journeys: journeys, chosen: chosen, plays: plays)
                         .frame(maxWidth: 520)
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(chosen.map { "\($0.meal.title). \($0.place(at: time.date).part.title)" } ?? tr("Nothing logged yet"))
-                    if chosen != nil { legend }
+                    if chosen != nil {
+                        if !reduceMotion { Button(tr("Play the whole way")) { plays += 1 }.buttonStyle(QuietButtonStyle()).frame(maxWidth: .infinity) }
+                        legend
+                    }
                 } trailing: {
                     if let chosen {
                         meals(journeys, chosen)
@@ -65,7 +92,7 @@ struct JourneyView: View {
                     }
                     RowGroup(tr("How this works")) {
                         Text(baby ? tr("An estimate from the time of the feed, your baby's age and the milk. The numbers come from small studies, and babies differ a lot. The app can't see inside the body.")
-                             : tr("An estimate from the time you ate, typical passage times and your own logs. The app can't see inside your body, and people differ a lot."))
+                             : tr("An estimate from the time you ate, typical passage times, typical lengths and your own logs. Real food moves in fits and starts, and people differ a lot. The app can't see inside your body."))
                             .font(.app(.subheadline))
                         SourceLinks(ids: baby ? Digestion.babySources : Digestion.sources)
                     }
@@ -113,12 +140,39 @@ struct JourneyView: View {
                 PanelTitle(text: journey.meal.title, note: Format.moment(journey.meal.date))
                 Text(place.isWaiting ? tr("Ready to come out") : place.part.title).font(.app(.title2))
                 Text(Digestion.happening(place, to: journey.meal.kind)).font(.app(.subheadline)).foregroundStyle(.muted)
-                Bar(progress: min(1, journey.hours(at: now) / max(journey.total, 0.1)))
-                if let next = journey.next(after: now) {
-                    ValueRow(tr("Next: \(next.part.title)"), Format.about(next.date, now: now))
-                }
+                live(journey)
             }
         }
+    }
+
+    /// Changes every second, at the pace the food really moves.
+    private func live(_ journey: Journey) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { time in
+            let now = time.date, speed = journey.speed(at: now)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Format.clock(now.timeIntervalSince(journey.meal.date))).font(.app(.largeTitle, .regular)).monospacedDigit()
+                    Text(tr("on its way")).font(.app(.subheadline)).foregroundStyle(.muted)
+                }
+                Bar(progress: min(1, journey.hours(at: now) / max(journey.total, 0.1)))
+                if !baby {
+                    // To a tenth of a millimeter, so the movement shows. The note below says it's an estimate.
+                    ValueRow(tr("Distance so far"), tr("about \(Self.fine(journey.distance(at: now), digits: 2)) of \(Int(GutPart.wholeLength)) cm"))
+                    Hairline()
+                    ValueRow(tr("Speed right now"), speed > 0 ? tr("about \(Self.fine(speed, digits: speed < 1 ? 2 : 1)) cm a minute")
+                             : journey.place(at: now).isWaiting ? tr("Waiting") : tr("Being mixed in place"))
+                }
+                if let next = journey.next(after: now) {
+                    if !baby { Hairline() }
+                    ValueRow(tr("Next: \(next.part.title)"), tr("in about \(Format.clock(next.date.timeIntervalSince(now)))"))
+                }
+            }
+            .monospacedDigit()
+        }
+    }
+
+    private static func fine(_ value: Double, digits: Int) -> String {
+        value.formatted(.number.precision(.fractionLength(digits)).locale(Language.locale))
     }
 
     private func nutrients(_ journey: Journey, _ now: Date) -> some View {

@@ -125,6 +125,8 @@ enum Sync {
         list("baby", \.babyList, id: { _ in "one" }),
         list("diaper", \.diaperLogs, id: { $0.id.uuidString }),
         list("feed", \.feedLogs, id: { $0.id.uuidString }),
+        // The first acceptance of a version is the one that counts, whichever device it was on.
+        list("consent", \.consentList, id: { String($0.version) }, keep: { $0.date < $1.date ? $0 : $1 }),
         list("babyCondition", \.babyCare, id: { $0.id.uuidString }),
     ]
 

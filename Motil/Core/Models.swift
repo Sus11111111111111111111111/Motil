@@ -369,6 +369,8 @@ struct AppData: Codable, Equatable {
     var babyConditions: [UserCondition]?
     /// Which of the two this device shows.
     var babyMode: Bool?
+    /// Every version of the terms this person accepted.
+    var consents: [Consent]?
 }
 
 extension AppData {

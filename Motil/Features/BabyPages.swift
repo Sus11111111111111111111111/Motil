@@ -258,8 +258,21 @@ struct BabySetupView: View {
             Page {
                 Text(tr("For children of 2 and under. Diapers, feeds, care and warning signs all follow your baby's age.")).foregroundStyle(.muted).padding(.horizontal, 6)
                 BabyFields(baby: $baby)
+                if store.data.baby?.guardianAgreed == nil { GuardianCheck(baby: $baby) }
             }
-            .screen(store.data.baby == nil ? tr("Add your baby") : tr("Your baby"), trailing: BarAction(title: tr("Save")) { store.save(baby); dismiss() }, closes: true)
+            .screen(store.data.baby == nil ? tr("Add your baby") : tr("Your baby"), trailing: BarAction(title: tr("Save"), isEnabled: baby.guardianAgreed != nil) { store.save(baby); dismiss() }, closes: true)
+        }
+    }
+}
+
+/// A baby can't agree, so a parent or guardian does.
+struct GuardianCheck: View {
+    @Binding var baby: Baby
+
+    var body: some View {
+        Card {
+            CheckRow(tr("I'm this baby's parent or guardian, and I agree that Motil keeps the baby's health details as the privacy policy explains."),
+                     isOn: Binding(get: { baby.guardianAgreed != nil }, set: { baby.guardianAgreed = $0 ? Date() : nil }))
         }
     }
 }

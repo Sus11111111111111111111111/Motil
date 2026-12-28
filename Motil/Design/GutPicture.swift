@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The rendered gut, moving, with food shown where it should be by now.
+/// The rendered gut, moving, with food shown where it should be by now. The food keeps moving for as long as the picture is on screen.
 struct GutPicture: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     enum Figure: String {
         case adult, baby
         var map: GutMap { self == .adult ? .adult : .baby }
@@ -13,23 +14,56 @@ struct GutPicture: View {
     /// The meal whose route and nutrients are shown.
     var chosen: Journey?
     var showsLabel = true
+    /// Add one to play the whole way once.
+    var plays = 0
+    static let wholeWay = 14.0
+    @State private var replay: Replay?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { time in
-            GutLoop(figure: figure)
-                .overlay { GutLight(map: figure.map, places: places(at: time.date), chosen: chosen.map { ($0, $0.place(at: time.date)) }) }
-                .overlay { if showsLabel, let chosen { label(for: chosen, at: time.date) } }
+        GutLoop(figure: figure)
+            .overlay {
+                if reduceMotion {
+                    TimelineView(.periodic(from: .now, by: 10)) { time in scene(at: time.date, beat: nil) }
+                } else {
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: chosen == nil)) { time in
+                        scene(at: time.date, beat: time.date.timeIntervalSinceReferenceDate)
+                    }
+                }
+            }
+            .aspectRatio(GutMap.width / GutMap.height, contentMode: .fit)
+            .scaleDirection()
+            .onAppear { arrive() }
+            .onChange(of: chosen?.id) { _, _ in arrive() }
+            .onChange(of: plays) { _, _ in
+                if let chosen, !reduceMotion { replay = Replay(start: .now, to: Double(chosen.stops.count), seconds: Self.wholeWay) }
+            }
+    }
+
+    /// The food travels from the mouth to where it is now, then carries on at its real pace.
+    private func arrive() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "sample") { return } // So screenshots show the food where it belongs.
+        #endif
+        guard let chosen, !reduceMotion else { replay = nil; return }
+        let way = chosen.way(at: .now)
+        replay = Replay(start: .now, to: way, seconds: 1 + way * 0.35)
+    }
+
+    private func scene(at now: Date, beat: Double?) -> some View {
+        let way = replay?.way(at: now)
+        let place = chosen.map { journey in way.map(journey.place(way:)) ?? journey.place(at: now) }
+        return ZStack {
+            GutLight(map: figure.map, places: way == nil ? places(at: now) : [], meal: chosen?.meal, place: place, beat: beat)
+            if showsLabel, let place { label(for: place) }
         }
-        .aspectRatio(GutMap.width / GutMap.height, contentMode: .fit)
-        .scaleDirection()
     }
 
     private func places(at date: Date) -> [Journey.Place] {
         journeys.filter { $0.id != chosen?.id }.map { $0.place(at: date) }.filter { !$0.isOut }
     }
 
-    private func label(for journey: Journey, at date: Date) -> some View {
-        let place = journey.place(at: date), spot = figure.map.point(in: place.part, at: place.progress)
+    private func label(for place: Journey.Place) -> some View {
+        let spot = figure.map.point(in: place.part, at: place.progress)
         return GeometryReader { geo in
             let scale = geo.size.width / GutMap.width
             // The label sits on the side with more room and never leaves the picture.
@@ -125,54 +159,63 @@ actor GutFrames {
 
 /// Light inside the part that is busy, the food itself, and dotted roads for the nutrients leaving it.
 private struct GutLight: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var map: GutMap
     var places: [Journey.Place]
-    var chosen: (journey: Journey, place: Journey.Place)?
+    var meal: Meal?
+    var place: Journey.Place?
+    /// Seconds, to move things by. Nil keeps everything still.
+    var beat: Double?
 
     private static let glow = Color(hex: 0xFFE27A)
     private static let blood = Color(hex: 0x2F6BFF)
     private static let lymph = Color(hex: 0x1FA97A)
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || chosen == nil)) { time in
-            let beat = reduceMotion ? 0.35 : time.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                let scale = size.width / GutMap.width
-                func at(_ p: GutMap.Point) -> CGPoint { CGPoint(x: p.x * scale, y: p.y * scale) }
+        let beat = beat ?? 0.35
+        Canvas { context, size in
+            let scale = size.width / GutMap.width
+            func at(_ p: GutMap.Point) -> CGPoint { CGPoint(x: p.x * scale, y: p.y * scale) }
 
-                for place in places { dot(&context, at(map.point(in: place.part, at: place.progress)), 5 * scale + 2, Theme.ink.opacity(0.55)) }
-                guard let chosen, !chosen.place.isOut else { return }
-                let place = chosen.place, line = (map.parts[place.part] ?? []).map(at)
-                guard line.count > 1 else { return }
-                let width = (place.part == .stomach ? 62.0 : place.part.isColon ? 40 : 26) * scale
-                var road = Path()
-                road.move(to: line[0])
-                line.dropFirst().forEach { road.addLine(to: $0) }
+            for place in places { dot(&context, at(map.point(in: place.part, at: place.progress)), 5 * scale + 2, Theme.ink.opacity(0.55)) }
+            guard let meal, let place, !place.isOut else { return }
+            let line = (map.parts[place.part] ?? []).map(at)
+            guard line.count > 1 else { return }
+            let width = (place.part == .stomach ? 62.0 : place.part.isColon ? 40 : 26) * scale
+            var road = Path()
+            road.move(to: line[0])
+            line.dropFirst().forEach { road.addLine(to: $0) }
 
-                // Light from inside, soft at the edges.
-                var inside = context
-                inside.blendMode = .plusLighter
-                inside.addFilter(.blur(radius: 9 * scale))
-                inside.stroke(road, with: .color(Self.glow.opacity(0.34 + 0.10 * sin(beat * 2.2))), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            // Light from inside, soft at the edges.
+            var inside = context
+            inside.blendMode = .plusLighter
+            inside.addFilter(.blur(radius: 9 * scale))
+            inside.stroke(road, with: .color(Self.glow.opacity(0.34 + 0.10 * sin(beat * 2.2))), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
 
-                // Beads carried forward by the squeezing.
-                let beads = max(3, line.count / 5)
-                for i in 0..<beads {
-                    let t = ((Double(i) + beat * 0.22).truncatingRemainder(dividingBy: Double(beads))) / Double(beads)
-                    let p = at(map.point(in: place.part, at: t)), r = 2.6 * scale
-                    context.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.9 * sin(.pi * t))))
-                }
+            // The squeezing nudges it back and forth a little on its way.
+            let food = at(map.point(in: place.part, at: place.progress + 0.008 * sin(beat * 1.7)))
 
-                let food = at(map.point(in: place.part, at: place.progress))
-                for route in routes(chosen.journey.meal, place.part) { self.route(&context, route, from: food, scale: scale, beat: beat) }
+            // What it has already passed in this part.
+            var behind = Path()
+            behind.move(to: line[0])
+            line.prefix(Int(place.progress * Double(line.count - 1)) + 1).dropFirst().forEach { behind.addLine(to: $0) }
+            behind.addLine(to: food)
+            context.stroke(behind, with: .color(.white.opacity(0.6)), style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round, lineJoin: .round))
 
-                var halo = context
-                halo.addFilter(.blur(radius: 8 * scale))
-                let h = (24 + 3 * sin(beat * 2.2)) * scale
-                halo.fill(Path(ellipseIn: CGRect(x: food.x - h, y: food.y - h, width: h * 2, height: h * 2)), with: .color(Self.glow.opacity(0.8)))
-                dot(&context, food, 11 * scale, Theme.ink)
+            // Beads carried forward by the squeezing.
+            let beads = max(3, line.count / 5)
+            for i in 0..<beads {
+                let t = ((Double(i) + beat * 0.22).truncatingRemainder(dividingBy: Double(beads))) / Double(beads)
+                let p = at(map.point(in: place.part, at: t)), r = 2.6 * scale
+                context.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.9 * sin(.pi * t))))
             }
+
+            for route in routes(meal, place.part) { self.route(&context, route, from: food, scale: scale, beat: beat) }
+
+            var halo = context
+            halo.addFilter(.blur(radius: 8 * scale))
+            let h = (24 + 3 * sin(beat * 2.2)) * scale
+            halo.fill(Path(ellipseIn: CGRect(x: food.x - h, y: food.y - h, width: h * 2, height: h * 2)), with: .color(Self.glow.opacity(0.8)))
+            dot(&context, food, 11 * scale, Theme.ink)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
