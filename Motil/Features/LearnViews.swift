@@ -12,7 +12,7 @@ struct SourcesView: View {
     var body: some View {
         Page {
             Text("Health facts in Motil come from the pages below. Research and guidance change, so check with a clinician before acting on something important.")
-                .font(.app(.subheadline)).foregroundStyle(.secondary)
+                .font(.app(.subheadline)).foregroundStyle(.muted)
             Card { SourceLinks(ids: Sources.all.map(\.id)) }
             SectionTitle(text: "What is our own")
             Card {

@@ -29,6 +29,9 @@ enum Theme {
     static let lime = Color(light: 0xDCF72B, dark: 0xDCF72B)
     static let onLime = Color(light: 0x1A1D21, dark: 0x1A1D21)
 
+    /// The typical range behind a chart.
+    static let band = Color(light: 0xEEF5BE, dark: 0x333A22)
+
     static let accent = Color(light: 0x23802E, dark: 0x6FD35F)
     static let blue = Color(light: 0x2F6FDE, dark: 0x6C9DF5)
     static let violet = Color(light: 0x7A56D8, dark: 0xA48BF0)
@@ -44,6 +47,28 @@ enum Theme {
     static let gap: CGFloat = 14
 }
 
+/// Quieter text. Gray on plain cards, and a tint of the text color on a color wash.
+struct MutedStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.washInk?.opacity(0.88) ?? Theme.muted
+    }
+}
+
+extension ShapeStyle where Self == MutedStyle {
+    static var muted: MutedStyle { MutedStyle() }
+}
+
+private struct WashInkKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
+extension EnvironmentValues {
+    var washInk: Color? {
+        get { self[WashInkKey.self] }
+        set { self[WashInkKey.self] = newValue }
+    }
+}
+
 /// The soft color washes behind the most important card of a screen.
 /// The design's own stops are paler. These are deepened so the text on them stays readable.
 enum Aura {
@@ -53,7 +78,7 @@ enum Aura {
         func stop(_ hex: UInt32, _ at: CGFloat) -> Gradient.Stop { .init(color: Color(light: hex, dark: hex), location: at) }
         switch self {
         case .teal: return [stop(0x8FB3C4, 0), stop(0x4A8494, 0.32), stop(0x2F6570, 0.85)]
-        case .green: return [stop(0xE5B882, 0), stop(0x4C9A3F, 0.30), stop(0x23802E, 0.75), stop(0x3A7F50, 1)]
+        case .green: return [stop(0xE5B882, 0), stop(0x9DA962, 0.14), stop(0x5D9D48, 0.28), stop(0x479540, 0.42), stop(0x23802E, 0.8), stop(0x3A7F50, 1)]
         case .ember: return [stop(0xC08A72, 0), stop(0xC4623A, 0.22), stop(0xB4552B, 0.45), stop(0x5C758A, 0.85), stop(0x4F687D, 1)]
         case .pink: return [stop(0xE88AAA, 0), stop(0xD6477B, 0.22), stop(0xC92862, 0.55), stop(0xB51F55, 1)]
         case .amber: return [stop(0xC7CCCC, 0), stop(0xD6A66B, 0.38), stop(0xDBB829, 0.85)]

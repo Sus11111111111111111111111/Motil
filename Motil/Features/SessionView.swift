@@ -75,7 +75,7 @@ private struct SessionFace: View {
         VStack(spacing: 36) {
             Ring(progress: elapsed / Double(max(1, limit) * 60), tint: Theme.lime, track: .white.opacity(0.22), lineWidth: 8) {
                 VStack(spacing: 16) {
-                    DotNumber(text: Format.clock(elapsed)).frame(maxWidth: 190, maxHeight: 66)
+                    DotNumber(text: Format.clock(elapsed)).frame(height: 54)
                     Text("of \(limit) min").font(.app(.headline))
                 }
                 .padding(24)

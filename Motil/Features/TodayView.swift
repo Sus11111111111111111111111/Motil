@@ -46,7 +46,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Heading to the bathroom?").font(.app(.title2, .medium))
                     Text("Start the timer and put your phone down. We'll nudge you at \(store.data.profile.nudgeMinutes) minutes.")
-                        .font(.app(.subheadline)).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
                 }
                 Button { store.startSession() } label: { Label("Start timer", systemImage: "play.fill") }
                     .buttonStyle(PrimaryButtonStyle(onAura: true))
@@ -95,8 +95,10 @@ private struct StreakBadge: View {
         HStack(spacing: 4) {
             Image(systemName: streak.loggedToday ? "flame.fill" : "flame")
                 .foregroundStyle(streak.current > 0 ? Theme.warn : Color.secondary)
-            Text("\(streak.current)").font(.app(.subheadline, .semibold)).monospacedDigit()
+            Text("\(streak.current)").font(.app(.subheadline, .semibold))
         }
+        .padding(.horizontal, 4)
+        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(streak.current)-day streak. \(streak.loggedToday ? "Logged today." : "Not logged yet today.")")
     }
@@ -112,7 +114,7 @@ struct ForecastCard: View {
                     HStack {
                         Text("Your next stool").font(.app(.headline))
                         Spacer()
-                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
                     }
                     HStack(spacing: 16) {
                         StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown)
@@ -123,7 +125,7 @@ struct ForecastCard: View {
                                 Text("Around type \(forecast.form.rawValue)")
                                 Text("\(forecast.confidence.rawValue) confidence")
                             }
-                            .font(.app(.subheadline)).foregroundStyle(.secondary)
+                            .font(.app(.subheadline)).foregroundStyle(.muted)
                         }
                     }
                     if !forecast.residues.isEmpty {
@@ -166,7 +168,7 @@ private struct ScoreCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Weekly summary").font(.app(.headline))
                     Text("Log \(GutScore.minimumLogs) movements in a week to see your form, time, ease and rhythm in one score.")
-                        .font(.app(.subheadline)).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
                 }
             }
         }
@@ -180,7 +182,7 @@ struct TipCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Tip", systemImage: "lightbulb").font(.app(.subheadline, .medium)).foregroundStyle(Theme.violet)
                 Text(tip.title).font(.app(.headline))
-                Text(tip.body).font(.app(.subheadline)).foregroundStyle(.secondary)
+                Text(tip.body).font(.app(.subheadline)).foregroundStyle(.muted)
                 if let source = tip.source.flatMap({ Sources.byID[$0] }), let url = URL(string: source.url) {
                     Link(source.publisher, destination: url).font(.app(.footnote, .medium)).foregroundStyle(Theme.accent).frame(minHeight: 32)
                 }
@@ -202,16 +204,16 @@ private struct CareSummaryCard: View {
                     HStack {
                         Text("Your care plan").font(.app(.headline))
                         Spacer()
-                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
                     }
                     if let condition = store.data.activeConditions.first {
                         let status = RecoveryEngine.status(condition, data: store.data)
                         Text(status.headline).font(.app(.title3, .medium))
-                        Text(status.message).font(.app(.subheadline)).foregroundStyle(.secondary)
+                        Text(status.message).font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                     if !tasks.isEmpty {
                         Bar(progress: Double(done) / Double(tasks.count), tint: Theme.accent)
-                        Text("\(done) of \(tasks.count) daily steps done").font(.app(.footnote)).foregroundStyle(.secondary)
+                        Text("\(done) of \(tasks.count) daily steps done").font(.app(.footnote)).foregroundStyle(.muted)
                     } else if store.data.activeConditions.isEmpty {
                         Text("Medicines").font(.app(.title3, .medium))
                     }

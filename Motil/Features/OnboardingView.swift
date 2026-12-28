@@ -35,7 +35,7 @@ struct OnboardingView: View {
             .buttonStyle(PrimaryButtonStyle())
             .padding(24)
         }
-        .foregroundStyle(Theme.ink, Theme.muted)
+        .foregroundStyle(Theme.ink)
         .background(Theme.canvas.ignoresSafeArea())
         #if DEBUG
         .onAppear {
@@ -80,7 +80,7 @@ struct OnboardingView: View {
     private func heading(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.app(.largeTitle, .regular)).accessibilityAddTraits(.isHeader)
-            Text(detail).foregroundStyle(.secondary)
+            Text(detail).foregroundStyle(.muted)
         }
     }
 
@@ -90,7 +90,7 @@ struct OnboardingView: View {
             heading("Know your gut", "Motil tracks what goes in, what comes out, and how it feels, so you can spot what helps.")
             BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "Support while you heal"], symbol: "checkmark", tint: Theme.accent)
             Text("Motil gives general information for adults. It doesn't diagnose or replace medical care. In an emergency, call your local emergency number.")
-                .font(.app(.footnote)).foregroundStyle(.secondary)
+                .font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
 
@@ -128,7 +128,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            Text("Start dates are set to today. You can change them, and add other conditions, in Care.").font(.app(.footnote)).foregroundStyle(.secondary)
+            Text("Start dates are set to today. You can change them, and add other conditions, in Care.").font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
 
@@ -152,7 +152,7 @@ struct OnboardingView: View {
                 }
             }
             Text("This only records what you already use. It isn't a suggestion to start anything. Add directions, start dates and reminders in Care.")
-                .font(.app(.footnote)).foregroundStyle(.secondary)
+                .font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
 
@@ -183,7 +183,7 @@ struct OnboardingView: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Notifications", systemImage: "bell.fill").font(.app(.headline))
-                    Text("Needed for timer alerts while your phone is locked, medicine reminders and your daily check-in.").font(.app(.subheadline)).foregroundStyle(.secondary)
+                    Text("Needed for timer alerts while your phone is locked, medicine reminders and your daily check-in.").font(.app(.subheadline)).foregroundStyle(.muted)
                     Button(notificationsOn ? "Allowed" : "Allow notifications") {
                         Task { notificationsOn = await store.notifications.requestPermission() }
                     }
@@ -195,7 +195,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Apple Health", systemImage: "heart.fill").font(.app(.headline))
                     if HealthService.isAllowedBySigning {
-                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.app(.subheadline)).foregroundStyle(.secondary)
+                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.app(.subheadline)).foregroundStyle(.muted)
                         Button(profile.healthOn ? "Connected" : "Connect") {
                             Task {
                                 healthProblem = await store.health.requestAccess()
@@ -206,7 +206,7 @@ struct OnboardingView: View {
                         .disabled(profile.healthOn)
                         if let healthProblem { Text(healthProblem).font(.app(.subheadline)) }
                     } else {
-                        Text(HealthService.signingProblem).font(.app(.subheadline)).foregroundStyle(.secondary)
+                        Text(HealthService.signingProblem).font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                 }
             }

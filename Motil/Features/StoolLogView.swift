@@ -35,7 +35,7 @@ struct StoolLogView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(.bar)
+                    .background(Theme.canvas, ignoresSafeAreaEdges: .bottom)
             }
             .confirmationDialog("Discard this log?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { store.cancelSession() }
@@ -76,8 +76,8 @@ struct StoolLogView: View {
                     .animation(.easeInOut(duration: 0.2), value: log.form)
                 VStack(spacing: 4) {
                     Text(log.form.title).font(.app(.title2, .medium))
-                    Text(log.form.detail).font(.app(.subheadline)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Text("Bristol type \(log.form.rawValue)").font(.app(.caption)).foregroundStyle(.secondary)
+                    Text(log.form.detail).font(.app(.subheadline)).foregroundStyle(.muted).multilineTextAlignment(.center)
+                    Text("Bristol type \(log.form.rawValue)").font(.app(.caption)).foregroundStyle(.muted)
                 }
                 Slider(value: formValue, in: 1...7, step: 1) { Text("Stool form") }
                     .tint(Theme.accent)
@@ -88,7 +88,7 @@ struct StoolLogView: View {
                     Text("Liquid")
                 }
                 .font(.app(.footnote))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.muted)
             }
             .frame(maxWidth: .infinity)
             .sensoryFeedback(.selection, trigger: log.form)
@@ -101,7 +101,7 @@ struct StoolLogView: View {
                 HStack {
                     Text("Color").font(.app(.headline))
                     Spacer()
-                    Text(log.color.title).foregroundStyle(.secondary)
+                    Text(log.color.title).foregroundStyle(.muted)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
                     ForEach(StoolColor.allCases) { color in
@@ -117,7 +117,7 @@ struct StoolLogView: View {
                         .accessibilityAddTraits(log.color == color ? .isSelected : [])
                     }
                 }
-                Text(log.color.meaning).font(.app(.footnote)).foregroundStyle(.secondary)
+                Text(log.color.meaning).font(.app(.footnote)).foregroundStyle(.muted)
             }
         }
     }
@@ -154,7 +154,7 @@ struct StoolLogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Undigested food").font(.app(.headline))
                 Text(expected.isEmpty ? "Did you see or feel any pieces of food?" : "Based on your meals, you might notice these.")
-                    .font(.app(.subheadline)).foregroundStyle(.secondary)
+                    .font(.app(.subheadline)).foregroundStyle(.muted)
                 FlowLayout {
                     ForEach(shown) { residue in
                         Chip(title: residue.title, selected: log.residues.contains(residue)) { toggle(residue) }
@@ -208,7 +208,7 @@ struct StoolLogView: View {
                         Text("On the toilet")
                         Spacer()
                         Text(log.duration == nil ? "Not timed" : (minutes.wrappedValue == 0 ? "Under 1 min" : "\(minutes.wrappedValue) min"))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.muted)
                     }
                 }
             }
@@ -238,7 +238,7 @@ struct ScaleSlider: View {
                 Text(high)
             }
             .font(.app(.footnote))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.muted)
         }
     }
 }

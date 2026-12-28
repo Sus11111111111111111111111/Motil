@@ -21,7 +21,8 @@ struct AuraCard<Content: View>: View {
 
     var body: some View {
         content
-            .foregroundStyle(aura.ink, aura.ink.opacity(0.88))
+            .foregroundStyle(aura.ink)
+            .environment(\.washInk, aura.ink)
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
@@ -41,8 +42,11 @@ struct Page<Content: View>: View {
             VStack(alignment: .leading, spacing: Theme.gap) { content }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
-                .foregroundStyle(Theme.ink, Theme.muted)
+                .foregroundStyle(Theme.ink)
         }
+        #if DEBUG
+        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "bottom") ? .bottom : .top)
+        #endif
         .background(Theme.canvas.ignoresSafeArea())
     }
 }
@@ -72,7 +76,7 @@ struct BigNumber: View {
                 .font(.custom(Typeface.name(.light), fixedSize: size * min(scale, 1.4)))
                 .tracking(-0.5)
             if !unit.isEmpty {
-                Text(unit).font(.app(.subheadline)).foregroundStyle(.secondary)
+                Text(unit).font(.app(.subheadline)).foregroundStyle(.muted)
             }
         }
         .lineLimit(1)
@@ -138,7 +142,7 @@ struct Tile: View {
                 BigNumber(value: value, unit: unit, size: 32)
                 Text(note.isEmpty ? " " : note)
                     .font(.app(.footnote))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.muted)
                     .lineLimit(2, reservesSpace: true)
             }
         }
@@ -292,14 +296,14 @@ struct AlertCard: View {
                         Button(action: dismiss) {
                             Image(systemName: "xmark")
                                 .font(.app(.footnote, .semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.muted)
                                 .frame(width: 44, height: 32)
                         }
                         .accessibilityLabel("Dismiss")
                     }
                 }
                 Text(alert.title).font(.app(.headline))
-                Text(alert.body).font(.app(.subheadline)).foregroundStyle(.secondary)
+                Text(alert.body).font(.app(.subheadline)).foregroundStyle(.muted)
             }
         }
     }
@@ -315,10 +319,10 @@ struct SourceLinks: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(source.title).font(.app(.subheadline)).multilineTextAlignment(.leading)
-                                Text(source.publisher).font(.app(.caption)).foregroundStyle(.secondary)
+                                Text(source.publisher).font(.app(.caption)).foregroundStyle(.muted)
                             }
                             Spacer()
-                            Image(systemName: "arrow.up.right").font(.app(.caption)).foregroundStyle(.secondary)
+                            Image(systemName: "arrow.up.right").font(.app(.caption)).foregroundStyle(.muted)
                         }
                         .foregroundStyle(Color.primary)
                     }

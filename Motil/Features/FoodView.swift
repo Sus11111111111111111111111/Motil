@@ -35,7 +35,7 @@ struct FoodView: View {
                     Text("Fiber today").font(.app(.headline))
                     BigNumber(value: Format.number(fiber), unit: "of \(Int(goal)) g")
                     Text(fiber >= goal ? "Goal reached. Nice work." : "About \(Format.number(goal - fiber)) g to go")
-                        .font(.app(.subheadline)).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
                 }
             }
         }
@@ -49,7 +49,7 @@ struct FoodView: View {
                 HStack {
                     Label { Text("Water") } icon: { Image(systemName: "drop").foregroundStyle(Theme.blue) }.font(.app(.headline))
                     Spacer()
-                    Text("\(Format.number(water / 1000)) of \(Format.number(goal / 1000)) L").font(.app(.subheadline)).foregroundStyle(.secondary)
+                    Text("\(Format.number(water / 1000)) of \(Format.number(goal / 1000)) L").font(.app(.subheadline)).foregroundStyle(.muted)
                 }
                 Bar(progress: water / goal, tint: Theme.blue)
                 HStack(spacing: 10) {
@@ -71,7 +71,7 @@ struct FoodView: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("What did you eat?").font(.app(.headline))
-                    Text("Meals from the last three days shape your forecast.").font(.app(.subheadline)).foregroundStyle(.secondary)
+                    Text("Meals from the last three days shape your forecast.").font(.app(.subheadline)).foregroundStyle(.muted)
                     Button("Add food") { adding = true }.buttonStyle(QuietButtonStyle())
                 }
             }
@@ -107,14 +107,14 @@ private struct FoodRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(food?.name ?? "Removed food").font(.app(.subheadline, .medium))
                 Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(Format.number(entry.servings)) × \(food?.serving ?? "serving")")
-                    .font(.app(.footnote)).foregroundStyle(.secondary)
+                    .font(.app(.footnote)).foregroundStyle(.muted)
             }
             Spacer()
-            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.app(.subheadline)).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.app(.subheadline)).foregroundStyle(.muted).monospacedDigit()
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             } label: {
-                Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 36, height: 36)
+                Image(systemName: "ellipsis").foregroundStyle(.muted).frame(width: 36, height: 36)
             }
             .accessibilityLabel("Options for \(food?.name ?? "food")")
         }
@@ -178,7 +178,7 @@ struct AddFoodView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.name).foregroundStyle(Color.primary)
-                    Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.secondary)
+                    Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.muted)
                 }
                 Spacer()
                 if let count = added[food.id] {

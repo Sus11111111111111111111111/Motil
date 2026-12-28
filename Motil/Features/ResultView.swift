@@ -22,7 +22,7 @@ struct ResultView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(.bar)
+                    .background(Theme.canvas, ignoresSafeAreaEdges: .bottom)
             }
         }
     }
@@ -33,7 +33,7 @@ struct ResultView: View {
                 StoolArt(form: log.form, color: log.color).frame(width: 110, height: 80)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(log.form.title).font(.app(.headline))
-                    Text(log.form.meaning).font(.app(.subheadline)).foregroundStyle(.secondary)
+                    Text(log.form.meaning).font(.app(.subheadline)).foregroundStyle(.muted)
                 }
             }
         }
@@ -48,11 +48,11 @@ struct ResultView: View {
                 Text(close
                      ? "Your food pointed to type \(guess.rawValue), and you logged type \(log.form.rawValue)."
                      : "Your food pointed to type \(guess.rawValue), but you logged type \(log.form.rawValue). Stress, sleep, medicine or a bug can all do that.")
-                    .font(.app(.subheadline)).foregroundStyle(.secondary)
+                    .font(.app(.subheadline)).foregroundStyle(.muted)
                 ForEach(log.residues) { residue in
                     Divider()
                     Text(residue.title).font(.app(.subheadline, .semibold))
-                    Text(residue.why).font(.app(.subheadline)).foregroundStyle(.secondary)
+                    Text(residue.why).font(.app(.subheadline)).foregroundStyle(.muted)
                 }
             }
         }
@@ -66,7 +66,7 @@ struct ResultView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak").font(.app(.headline))
                     if let next = streak.next {
-                        Text("\(next - streak.current) to go until \(next) days").font(.app(.subheadline)).foregroundStyle(.secondary)
+                        Text("\(next - streak.current) to go until \(next) days").font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                 }
             }
@@ -93,7 +93,7 @@ struct StrainCard: View {
                         HStack {
                             Text(part.name)
                             Spacer()
-                            Text(part.detail).foregroundStyle(.secondary)
+                            Text(part.detail).foregroundStyle(.muted)
                         }
                         .font(.app(.subheadline))
                         Bar(progress: part.value, tint: Theme.accent)
@@ -103,7 +103,7 @@ struct StrainCard: View {
                 if let note = StrainEstimator.discomfortNote(log) {
                     Text(note).font(.app(.subheadline))
                 }
-                Text(footnote(estimate)).font(.app(.footnote)).foregroundStyle(.secondary)
+                Text(footnote(estimate)).font(.app(.footnote)).foregroundStyle(.muted)
             }
         }
     }

@@ -30,11 +30,11 @@ private struct HistoryRow: View {
             if log.passed {
                 StoolArt(form: log.form, color: log.color).frame(width: 60, height: 40)
             } else {
-                Image(systemName: "minus.circle").foregroundStyle(.secondary).frame(width: 60, height: 40)
+                Image(systemName: "minus.circle").foregroundStyle(.muted).frame(width: 60, height: 40)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.app(.subheadline, .medium))
-                Text(detail).font(.app(.footnote)).foregroundStyle(.secondary)
+                Text(detail).font(.app(.footnote)).foregroundStyle(.muted)
             }
         }
     }
@@ -62,7 +62,7 @@ struct LogDetailView: View {
                         VStack(spacing: 12) {
                             StoolArt(form: log.form, color: log.color).frame(height: 120)
                             Text(log.form.title).font(.app(.title3, .medium))
-                            Text(log.color.meaning).font(.app(.subheadline)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Text(log.color.meaning).font(.app(.subheadline)).foregroundStyle(.muted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -111,7 +111,7 @@ struct LogDetailView: View {
 
     private func fact(_ name: String, _ value: String) -> some View {
         HStack(alignment: .top) {
-            Text(name).foregroundStyle(.secondary)
+            Text(name).foregroundStyle(.muted)
             Spacer()
             Text(value).multilineTextAlignment(.trailing)
         }
