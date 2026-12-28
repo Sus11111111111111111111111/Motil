@@ -125,7 +125,14 @@ struct LegalPage: View {
             Text(tr("Version \(Legal.version), \(Legal.updated.shown(date: .long, time: .omitted))")).font(.app(.footnote)).foregroundStyle(.muted).padding(.horizontal, 6)
             ForEach(Array(document.sections.enumerated()), id: \.element.id) { i, section in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(i + 1). \(section.title)").font(.app(.headline)).accessibilityAddTraits(.isHeader)
+                    // Apart, so the number also comes first in Arabic.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(i + 1).")
+                        Text(section.title)
+                    }
+                    .font(.app(.headline))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     ForEach(section.text, id: \.self) { Text($0).font(.app(.subheadline)) }
                 }
                 .padding(.horizontal, 6)
