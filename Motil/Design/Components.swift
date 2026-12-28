@@ -52,6 +52,7 @@ struct Page<Content: View>: View {
         }
         .debugAnchor()
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background { Backdrop() }
     }
 }
@@ -273,7 +274,7 @@ struct Badge: View {
     }
 
     var body: some View {
-        Label(text, systemImage: symbol)
+        IconText(text, icon: symbol, size: 14)
             .font(.app(.footnote, .semibold))
             .foregroundStyle(colors.text)
             .padding(.horizontal, 12)
@@ -328,16 +329,6 @@ struct PillPicker<Value: Hashable>: View {
             }
         }
         .sensoryFeedback(.selection, trigger: selection)
-    }
-}
-
-extension View {
-    /// Puts system lists and forms on the same backdrop, in the same type.
-    func appForm() -> some View {
-        scrollContentBackground(.hidden)
-            .background { Backdrop() }
-            .font(.app(.body))
-            .tint(Theme.ink)
     }
 }
 
@@ -398,8 +389,7 @@ struct AlertCard: View {
                     Spacer()
                     if let dismiss {
                         Button(action: dismiss) {
-                            Image(systemName: "xmark")
-                                .font(.app(.footnote, .semibold))
+                            Icon("x", size: 16)
                                 .foregroundStyle(.muted)
                                 .frame(width: 44, height: 32)
                         }
@@ -426,7 +416,7 @@ struct SourceLinks: View {
                                 Text(source.publisher).font(.app(.caption)).foregroundStyle(.muted)
                             }
                             Spacer()
-                            Image(systemName: "arrow.up.right").font(.app(.caption)).foregroundStyle(.muted)
+                            Icon("arrow-up-right", size: 14).foregroundStyle(.muted)
                         }
                         .foregroundStyle(Theme.ink)
                     }
@@ -443,8 +433,8 @@ struct BulletList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(items, id: \.self) { item in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbol).font(.app(.footnote)).foregroundStyle(tint)
+                HStack(alignment: .top, spacing: 10) {
+                    Icon(symbol, size: 15).foregroundStyle(tint).padding(.top, 3)
                     Text(item).font(.app(.subheadline))
                 }
             }

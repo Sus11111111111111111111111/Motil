@@ -6,8 +6,6 @@ struct MotilApp: App {
     @State private var store = MotilApp.makeStore()
     @Environment(\.scenePhase) private var phase
 
-    init() { Typeface.applyToSystemBars() }
-
     var body: some Scene {
         WindowGroup {
             WindowReader { RootView() }

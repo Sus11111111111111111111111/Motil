@@ -17,7 +17,7 @@ struct TodayView: View {
             case .wide: wide
             }
         }
-        .sheet(isPresented: $addingFood) { AddFoodView() }
+        .sheet(isPresented: $addingFood) { AddFoodView().panelSheet() }
     }
 
     @ViewBuilder private var phone: some View {
@@ -113,13 +113,13 @@ struct TodayView: View {
     /// The design's four circles. The dark one is the main action of the whole app.
     private var orbs: some View {
         ZStack(alignment: .topLeading) {
-            Button { store.startSession() } label: { Orb(title: "Start", detail: "timer", symbol: "play.fill", dark: true, size: 84) }
+            Button { store.startSession() } label: { Orb(title: "Start", detail: "timer", symbol: "play", dark: true, size: 84) }
                 .offset(x: 51, y: 0)
-            Button { store.newManualLog() } label: { Orb(title: "Log", detail: "by hand", symbol: "square.and.pencil") }
+            Button { store.newManualLog() } label: { Orb(title: "Log", detail: "by hand", symbol: "pencil-line") }
                 .offset(x: 0, y: 63)
-            Button { store.addWater(250) } label: { Orb(title: "Water", detail: "+250 ml", symbol: "drop") }
+            Button { store.addWater(250) } label: { Orb(title: "Water", detail: "+250 ml", symbol: "droplet") }
                 .offset(x: 108, y: 63)
-            Button { addingFood = true } label: { Orb(title: "Food", detail: "add", symbol: "fork.knife") }
+            Button { addingFood = true } label: { Orb(title: "Food", detail: "add", symbol: "utensils") }
                 .offset(x: 54, y: 118)
         }
         .buttonStyle(.plain)
@@ -322,7 +322,7 @@ struct WeekDots: View {
                 VStack(spacing: 6) {
                     ZStack {
                         Circle().fill(done ? AnyShapeStyle(LinearGradient(colors: Spectrum.deep, startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Theme.track))
-                        if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white) }
+                        if done { Icon("check", size: 14).foregroundStyle(.white) }
                     }
                     .frame(width: 28, height: 28)
                     Text(date.formatted(.dateTime.weekday(.narrow))).font(.mono(11)).foregroundStyle(.muted)

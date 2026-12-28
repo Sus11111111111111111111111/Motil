@@ -3,8 +3,7 @@ import SwiftUI
 struct TipsView: View {
     var body: some View {
         Page { ForEach(Tips.all) { TipCard(tip: $0) } }
-            .navigationTitle("Tips")
-            .navigationBarTitleDisplayMode(.inline)
+            .screen("Tips")
     }
 }
 
@@ -20,24 +19,23 @@ struct SourcesView: View {
                     "The weekly score, the strain estimate and the size of each food's effect are simple formulas made for this app. They haven't been clinically tested.",
                     "The day added to a recovery window after a setback is a rule of thumb.",
                     "Heart rate can't show pain or pushing by itself. It only adds a hint.",
-                ], symbol: "function", tint: Theme.accent)
+                ], symbol: "sigma", tint: Theme.accent)
             }
         }
-        .navigationTitle("Sources")
-        .navigationBarTitleDisplayMode(.inline)
+        .screen("Sources")
     }
 }
 
 struct WarningGuideView: View {
     var body: some View {
         Page {
-            group("Call emergency services", Theme.bad, "exclamationmark.octagon.fill", [
+            group("Call emergency services", Theme.bad, "octagon-alert", [
                 "Heavy bleeding from the rectum, or bleeding with dizziness or fainting",
                 "Vomiting blood",
                 "Sudden, severe belly pain",
                 "Not passing gas or stool, with vomiting or a swollen belly",
             ])
-            group("Contact a doctor today", Theme.bad, "phone.circle.fill", [
+            group("Contact a doctor today", Theme.bad, "phone", [
                 "Black, tarry stool, or red stool you can't explain with food",
                 "Pale or clay-colored stool, especially with yellow skin or eyes or dark urine",
                 "Diarrhea for more than 2 days, or with a fever of 102 °F (39 °C) or higher",
@@ -55,8 +53,7 @@ struct WarningGuideView: View {
             ])
             Card { SourceLinks(ids: ["diarrhea", "color", "hem", "constipation", "constipationkids"]) }
         }
-        .navigationTitle("When to see a doctor")
-        .navigationBarTitleDisplayMode(.inline)
+        .screen("When to see a doctor")
     }
 
     private func group(_ title: String, _ tint: Color, _ symbol: String, _ items: [String]) -> some View {

@@ -418,3 +418,39 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(HealthInsights.links(days, movements: Array(logs.prefix(6))).isEmpty)
     }
 }
+
+final class LookTests: XCTestCase {
+    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    func testEveryIconExists() throws {
+        let folder = Self.root.appendingPathComponent("Motil/Assets.xcassets/Icons")
+        var names = Set(CareTasks.all.map(\.symbol))
+        let files = FileManager.default.enumerator(at: Self.root.appendingPathComponent("Motil"), includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }
+        for file in files where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for pattern in [#/Icon\("([a-z0-9-]+)"/#, #/(?:icon|symbol): "([a-z0-9-]+)"/#, #/round\("([a-z0-9-]+)"/#] {
+                for match in text.matches(of: pattern) { names.insert(String(match.1)) }
+            }
+        }
+        XCTAssertGreaterThan(names.count, 40)
+        for name in names {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("icon-\(name).imageset/\(name).svg").path), "missing \(name)")
+        }
+    }
+
+    func testMonthsLineUpWithTheirWeekdays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        calendar.locale = Locale(identifier: "en_US")
+        calendar.firstWeekday = 1
+        let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 14, minute: 5))!
+        let cells = Month.cells(of: day, calendar) // December 1, 2026 is a Tuesday.
+        XCTAssertEqual(cells.prefix { $0 == nil }.count, 2)
+        XCTAssertEqual(cells.compactMap { $0 }.count, 31)
+        XCTAssertEqual(Month.weekdays(calendar), ["S", "M", "T", "W", "T", "F", "S"])
+        calendar.firstWeekday = 7 // Saturday, as in much of the Middle East.
+        XCTAssertEqual(Month.cells(of: day, calendar).prefix { $0 == nil }.count, 3)
+        let moved = Month.moving(day, to: cells[4]!, calendar)
+        XCTAssertEqual(calendar.dateComponents([.day, .hour, .minute], from: moved), DateComponents(day: 3, hour: 14, minute: 5))
+    }
+}

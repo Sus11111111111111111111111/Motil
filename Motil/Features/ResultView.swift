@@ -6,7 +6,6 @@ struct ResultView: View {
     var logID: UUID
 
     var body: some View {
-        NavigationStack {
             Page(fills: true) {
                 if let log = store.data.stools.first(where: { $0.id == logID }) {
                     ForEach(AlertEngine.alerts(for: log, data: store.data)) { AlertCard(alert: $0) }
@@ -26,8 +25,7 @@ struct ResultView: View {
                     }
                 }
             }
-            .navigationTitle("Logged")
-            .navigationBarTitleDisplayMode(.inline)
+            .screen("Logged", hasBack: false)
             .safeAreaInset(edge: .bottom) {
                 Button("Done") { store.flow = nil }
                     .buttonStyle(PrimaryButtonStyle())
@@ -36,7 +34,6 @@ struct ResultView: View {
                     .frame(maxWidth: .infinity)
                     .background { BottomFade() }
             }
-        }
     }
 
     private func summary(_ log: StoolLog) -> some View {
@@ -62,7 +59,7 @@ struct ResultView: View {
                      : "Your food pointed to type \(guess.rawValue), but you logged type \(log.form.rawValue). Stress, sleep, medicine or a bug can all do that.")
                     .font(.app(.subheadline)).foregroundStyle(.muted)
                 ForEach(log.residues) { residue in
-                    Divider()
+                    Hairline()
                     Text(residue.title).font(.app(.subheadline, .semibold))
                     Text(residue.why).font(.app(.subheadline)).foregroundStyle(.muted)
                 }

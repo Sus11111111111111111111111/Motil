@@ -54,3 +54,35 @@ extension AppData {
         return medications.filter { dosed.contains($0.id) }.compactMap { MedicationLibrary.byID[$0.medicationID] }
     }
 }
+
+/// What Motil's own calendar needs to draw one month.
+enum Month {
+    static func start(of date: Date, _ calendar: Calendar = .current) -> Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? calendar.startOfDay(for: date)
+    }
+
+    static func adding(_ months: Int, to date: Date, _ calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .month, value: months, to: date) ?? date
+    }
+
+    /// Every day of the month, after as many blanks as it takes to line up with the weekday names.
+    static func cells(of date: Date, _ calendar: Calendar = .current) -> [Date?] {
+        let first = start(of: date, calendar)
+        let count = calendar.range(of: .day, in: .month, for: first)?.count ?? 0
+        let blanks = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: blanks) + (0..<count).map { Day.adding($0, to: first, calendar) }
+    }
+
+    /// Short weekday names, starting with the first day of the week where the person lives.
+    static func weekdays(_ calendar: Calendar = .current) -> [String] {
+        let names = calendar.veryShortStandaloneWeekdaySymbols
+        let shift = calendar.firstWeekday - 1
+        return Array(names[shift...] + names[..<shift])
+    }
+
+    /// The same time of day on another day.
+    static func moving(_ date: Date, to day: Date, _ calendar: Calendar = .current) -> Date {
+        let time = calendar.dateComponents([.hour, .minute, .second], from: date)
+        return calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: day) ?? day
+    }
+}

@@ -91,9 +91,9 @@ extension StrainEstimate.Level {
     }
     var symbol: String {
         switch self {
-        case .low: return "checkmark.circle.fill"
-        case .moderate: return "exclamationmark.circle.fill"
-        case .high: return "exclamationmark.triangle.fill"
+        case .low: return "circle-check"
+        case .moderate: return "circle-alert"
+        case .high: return "triangle-alert"
         }
     }
 }
@@ -107,9 +107,9 @@ extension HealthAlert.Level {
     }
     var symbol: String {
         switch self {
-        case .advice: return "info.circle.fill"
-        case .urgent: return "phone.circle.fill"
-        case .emergency: return "exclamationmark.octagon.fill"
+        case .advice: return "info"
+        case .urgent: return "phone"
+        case .emergency: return "octagon-alert"
         }
     }
     var label: String {

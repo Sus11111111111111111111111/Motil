@@ -28,7 +28,7 @@ struct ForecastView: View {
                             HStack {
                                 Text(driver.text).font(.app(.subheadline))
                                 Spacer()
-                                Label(driver.effect > 0 ? "Softer" : "Firmer", systemImage: driver.effect > 0 ? "arrow.right" : "arrow.left")
+                                IconText(driver.effect > 0 ? "Softer" : "Firmer", icon: driver.effect > 0 ? "arrow-right" : "arrow-left", size: 14)
                                     .font(.app(.subheadline)).foregroundStyle(.muted)
                             }
                         }
@@ -83,8 +83,7 @@ struct ForecastView: View {
                 }
             }
         }
-        .navigationTitle("Forecast")
-        .navigationBarTitleDisplayMode(.inline)
+        .screen("Forecast")
     }
 
     private var transitText: String {

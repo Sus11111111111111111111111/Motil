@@ -20,7 +20,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             if step != .welcome {
                 HStack(spacing: 14) {
-                    Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
+                    Button { move(-1) } label: { Icon("chevron-left", size: 20).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Back")
                     Bar(progress: Double(step.rawValue) / Double(Step.allCases.count - 1), colors: Spectrum.sky)
                     Color.clear.frame(width: 44, height: 44)
                 }
@@ -80,8 +80,7 @@ struct OnboardingView: View {
                         isSigningIn = false
                     }
                 }
-                .font(.app(.subheadline, .medium))
-                .frame(minHeight: 44)
+                .buttonStyle(QuietButtonStyle())
                 .disabled(isSigningIn)
             }
         }
@@ -134,7 +133,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             Image("Gut").resizable().scaledToFit().frame(maxHeight: 360).frame(maxWidth: .infinity).padding(.top, -10).accessibilityHidden(true)
             heading("Know your gut", "Motil tracks what goes in, what comes out, and how it feels, then builds a plan around you.")
-            BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "A daily plan while you heal"], symbol: "checkmark", tint: Theme.good)
+            BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "A daily plan while you heal"], symbol: "check", tint: Theme.good)
             Text("For any age. Under 18, use it together with a parent or guardian. Motil gives general information and doesn't replace medical care. In an emergency, call your local emergency number.")
                 .font(.app(.footnote)).foregroundStyle(.muted)
         }
@@ -145,17 +144,12 @@ struct OnboardingView: View {
             heading("About you", "Age and sex set your fiber goal.")
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    TextField("First name (optional)", text: $profile.name).textContentType(.givenName).frame(minHeight: 32)
-                    Divider()
+                    InputField("First name (optional)", text: $profile.name).textContentType(.givenName)
                     Text("Sex").font(.app(.headline))
                     PillPicker(options: FiberGroup.choices.map { ($0, $0.title) }, selection: $profile.fiberGroup)
-                    Divider()
+                    Hairline()
                     Text("Age").font(.app(.headline))
-                    Picker("Age", selection: $profile.age) {
-                        ForEach(Profile.ages, id: \.self) { Text("\($0)").tag($0) }
-                    }
-                    .pickerStyle(.wheel)
-                    .frame(height: 120)
+                    Ruler(title: "Age", value: $profile.age, range: Profile.ages)
                 }
             }
             if profile.isMinor {
@@ -203,7 +197,7 @@ struct OnboardingView: View {
                                 MonoLabel(text: moment.title)
                                 ForEach(steps) { step in
                                     HStack(alignment: .top, spacing: 14) {
-                                        Image(systemName: step.symbol).font(.system(size: 14, weight: .medium)).frame(width: 34, height: 34)
+                                        Icon(step.symbol, size: 17).frame(width: 34, height: 34)
                                             .background(Theme.raised, in: Circle())
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(step.title).font(.app(.subheadline, .semibold))
@@ -258,9 +252,9 @@ struct OnboardingView: View {
             medicineGroup("Medicines you take") { !MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
             Text("Something else").font(.app(.headline))
             Card {
-                HStack {
-                    TextField("Name on the label", text: $newMed).submitLabel(.done).onSubmit(addOther).frame(minHeight: 44)
-                    Button("Add", action: addOther).disabled(newMed.trimmingCharacters(in: .whitespaces).isEmpty)
+                HStack(spacing: 10) {
+                    InputField("Name on the label", text: $newMed).submitLabel(.done).onSubmit(addOther)
+                    Button("Add", action: addOther).buttonStyle(QuietButtonStyle()).disabled(newMed.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             FlowLayout {
@@ -302,7 +296,7 @@ struct OnboardingView: View {
             heading("Two helpful extras", "Both are optional, and you can change them later.")
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Notifications", systemImage: "bell.fill").font(.app(.headline))
+                    IconText("Notifications", icon: "bell", size: 19).font(.app(.headline))
                     Text("Needed for timer alerts while your phone is locked, medicine reminders and your daily check-in.").font(.app(.subheadline)).foregroundStyle(.muted)
                     Button(notificationsOn ? "Allowed" : "Allow notifications") {
                         Task { notificationsOn = await store.notifications.requestPermission() }
@@ -313,7 +307,7 @@ struct OnboardingView: View {
             }
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Apple Health", systemImage: "heart.fill").font(.app(.headline))
+                    IconText("Apple Health", icon: "heart", size: 19).font(.app(.headline))
                     if HealthService.isAllowedBySigning {
                         Text("Reads heart rate, sleep, steps, water, fiber and gut symptoms to show what goes with better days. You choose which ones on the next screen.").font(.app(.subheadline)).foregroundStyle(.muted)
                         Button(profile.healthOn ? "Connected" : "Use Apple Health data") {

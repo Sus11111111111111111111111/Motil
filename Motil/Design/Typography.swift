@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// The three typefaces of the design: Outfit for titles and numbers, Manrope for reading, Geist Mono for small labels.
 /// All of them scale with the person's text size setting.
@@ -40,15 +39,6 @@ enum Typeface {
         case .largeTitle, .title, .title2, .title3, .headline: return true
         default: return false
         }
-    }
-
-    /// Titles and segmented controls on system screens are drawn by UIKit, so they need the font set here.
-    @MainActor static func applyToSystemBars() {
-        func font(_ name: String, _ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
-            UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(name: name, size: size) ?? .systemFont(ofSize: size), maximumPointSize: size * 1.4)
-        }
-        UINavigationBar.appearance().titleTextAttributes = [.font: font("Outfit-Medium", 18, .headline)]
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: font("Manrope-Medium", 14, .subheadline)], for: .normal)
     }
 }
 

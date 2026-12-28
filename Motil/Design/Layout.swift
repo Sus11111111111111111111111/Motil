@@ -87,7 +87,7 @@ struct Columns: Layout {
 }
 
 extension View {
-    /// Keeps lists and forms at a comfortable reading width on a big screen.
+    /// Keeps setup screens at a comfortable reading width on a big screen.
     func readableWidth(_ limit: CGFloat = 760) -> some View {
         frame(maxWidth: limit).frame(maxWidth: .infinity)
     }

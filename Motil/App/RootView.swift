@@ -16,6 +16,11 @@ struct RootView: View {
         switch UserDefaults.standard.string(forKey: "screen") {
         case "medicines", "welcome", "about", "plan": OnboardingView()
         case "settings": SettingsView()
+        case "addfood": AddFoodView()
+        case "newfood": CreateFoodView(name: "Lentil soup")
+        case "addcondition": AddConditionView()
+        case "medicine": MedicationEditView(existing: store.data.medications.first)
+        case "history": NavigationStack { HistoryView() }
         case "condition":
             if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
         default: main
@@ -41,13 +46,9 @@ struct RootView: View {
                 }
                 .toolbar(.hidden, for: .navigationBar)
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showSettings) { SettingsView().panelSheet() }
             .fullScreenCover(isPresented: flowShown) { FlowView() }
-            .alert("Motil", isPresented: noticeShown) {
-                Button("OK") { store.notice = nil }
-            } message: {
-                Text(store.notice ?? "")
-            }
+            .dialog("Something went wrong", isPresented: noticeShown, message: store.notice ?? "", cancel: "OK")
             #if DEBUG
             .task { openDebugScreen() }
             #endif
@@ -136,7 +137,7 @@ private struct TopBar: View {
                 if let initial = name.trimmingCharacters(in: .whitespaces).first {
                     Text(String(initial).uppercased()).font(.app(.headline)).foregroundStyle(.white)
                 } else {
-                    Image(systemName: "person.fill").foregroundStyle(.white)
+                    Icon("user", size: 18).foregroundStyle(.white)
                 }
             }
             .frame(width: 34, height: 34)

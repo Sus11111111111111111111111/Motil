@@ -23,12 +23,9 @@ struct SessionView: View {
             }
             .padding(24)
         }
-        .confirmationDialog("Cancel this session?", isPresented: $confirmCancel, titleVisibility: .visible) {
-            Button("Cancel session", role: .destructive) { store.cancelSession() }
-            Button("Keep going", role: .cancel) {}
-        } message: {
-            Text("Nothing will be saved.")
-        }
+        .dialog("Cancel this session?", isPresented: $confirmCancel, message: "Nothing will be saved.", cancel: "Keep going", actions: [
+            DialogAction(title: "Cancel session", destructive: true) { store.cancelSession() },
+        ])
     }
 }
 

@@ -5,21 +5,22 @@ struct HistoryView: View {
 
     var body: some View {
         let logs = store.data.stools.sorted { $0.date > $1.date }
-        List {
-            ForEach(logs) { log in
-                NavigationLink { LogDetailView(logID: log.id) } label: { HistoryRow(log: log) }
-            }
-            .onDelete { offsets in offsets.map { logs[$0].id }.forEach(store.deleteStool) }
-        }
-        .overlay {
+        Page {
             if logs.isEmpty {
-                ContentUnavailableView("No logs yet", systemImage: "list.bullet", description: Text("Your movements will appear here."))
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        PanelTitle(text: "No logs yet")
+                        Text("Your movements will appear here.").font(.app(.subheadline)).foregroundStyle(.muted)
+                    }
+                }
+            }
+            LazyVStack(spacing: 10) {
+                ForEach(logs) { log in
+                    NavigationLink { LogDetailView(logID: log.id) } label: { HistoryRow(log: log) }.buttonStyle(.plain)
+                }
             }
         }
-        .readableWidth()
-        .appForm()
-        .navigationTitle("All logs")
-        .navigationBarTitleDisplayMode(.inline)
+        .screen("All logs")
     }
 }
 
@@ -31,13 +32,18 @@ private struct HistoryRow: View {
             if log.passed {
                 StoolArt(form: log.form, color: log.color).frame(width: 72, height: 44)
             } else {
-                Image(systemName: "minus.circle").foregroundStyle(.muted).frame(width: 72, height: 44)
+                Icon("minus", size: 20).foregroundStyle(.muted).frame(width: 72, height: 44)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.app(.subheadline, .medium))
-                Text(detail).font(.app(.footnote)).foregroundStyle(.muted)
+                Text(detail).font(.app(.footnote)).foregroundStyle(.muted).multilineTextAlignment(.leading)
             }
+            Spacer(minLength: 0)
+            ArrowDot()
         }
+        .padding(14)
+        .panel(26)
+        .contentShape(Rectangle())
     }
 
     private var detail: String {
@@ -71,20 +77,15 @@ struct LogDetailView: View {
                 Card { facts(log) }
                 StrainCard(log: log)
                 ForEach(AlertEngine.alerts(for: log, data: store.data)) { AlertCard(alert: $0) }
-                Button("Delete log", role: .destructive) { confirmDelete = true }.foregroundStyle(Theme.bad)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Card { ActionRow("Delete log", icon: "trash-2", tint: Theme.bad) { confirmDelete = true } }
             }
         }
-        .navigationTitle("Log")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button("Edit") {
-                if let log = store.data.stools.first(where: { $0.id == logID }) { store.flow = .log(log, isNew: false) }
-            }
-        }
-        .confirmationDialog("Delete this log?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { dismiss(); store.deleteStool(logID) }
-        }
+        .screen("Log", trailing: BarAction(title: "Edit") {
+            if let log = store.data.stools.first(where: { $0.id == logID }) { store.flow = .log(log, isNew: false) }
+        })
+        .dialog("Delete this log?", isPresented: $confirmDelete, actions: [
+            DialogAction(title: "Delete", destructive: true) { dismiss(); store.deleteStool(logID) },
+        ])
     }
 
     private func facts(_ log: StoolLog) -> some View {

@@ -23,7 +23,7 @@ struct FoodView: View {
                 meals
             }
         }
-        .sheet(isPresented: $adding) { AddFoodView() }
+        .sheet(isPresented: $adding) { AddFoodView().panelSheet() }
     }
 
     private func fromHealth(_ metric: HealthMetric) -> String {
@@ -49,7 +49,7 @@ struct FoodView: View {
                 Button("+ 500 ml") { store.addWater(500) }.buttonStyle(QuietButtonStyle(onWash: true))
                 Spacer(minLength: 0)
                 if store.data.waterTotal(on: Date()) > 0 {
-                    Button { store.undoWater() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
+                    Button { store.undoWater() } label: { Icon("undo-2", size: 18).frame(width: 44, height: 44) }.buttonStyle(.plain)
                         .accessibilityLabel("Undo last water")
                 }
             }
@@ -96,6 +96,7 @@ private struct FoodRow: View {
     var entry: FoodLog
     var food: Food?
     var delete: () -> Void
+    @State private var isAsking = false
 
     var body: some View {
         HStack {
@@ -106,12 +107,14 @@ private struct FoodRow: View {
             }
             Spacer()
             Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.mono(12, medium: true)).foregroundStyle(.muted)
-            Menu {
-                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
-            } label: {
-                Image(systemName: "ellipsis").foregroundStyle(.muted).frame(width: 44, height: 44)
+            if isAsking {
+                Button("Delete", action: delete).buttonStyle(QuietButtonStyle())
             }
-            .accessibilityLabel("Options for \(food?.name ?? "food")")
+            Button { withAnimation(.easeOut(duration: 0.2)) { isAsking.toggle() } } label: {
+                Icon(isAsking ? "x" : "ellipsis", size: 18).foregroundStyle(.muted).frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isAsking ? "Keep \(food?.name ?? "food")" : "Options for \(food?.name ?? "food")")
         }
     }
 }
@@ -132,8 +135,7 @@ struct RoundButton: View {
 struct RoundSymbol: View {
     var symbol: String
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 17, weight: .medium))
+        Icon(symbol, size: 20)
             .foregroundStyle(.white)
             .frame(width: 48, height: 48)
             .background(Theme.ink, in: Circle())
@@ -186,30 +188,30 @@ struct AddFoodView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section { DatePicker("Eaten at", selection: $date, in: ...Date()) }
-                if search.isEmpty && !recents.isEmpty {
-                    Section("Recent") { ForEach(recents) { row($0) } }
-                }
-                ForEach(FoodGroup.allCases.reversed()) { group in
-                    let foods = results.filter { $0.group == group }
-                    if !foods.isEmpty {
-                        Section(group.title) { ForEach(foods) { row($0) } }
-                    }
-                }
-                Section {
-                    Button("Create a food") { creating = true }
-                } footer: {
-                    Text("Fiber values are typical amounts per serving. Labels on packaged food are more exact.")
+        Page {
+            InputField("Search foods", text: $search, icon: "search")
+            Card { DateRow("Eaten at", date: $date, parts: .both, to: Date()) }
+            LazyVStack(alignment: .leading, spacing: Theme.gap) {
+                if search.isEmpty && !recents.isEmpty { group("Recent", recents) }
+                ForEach(FoodGroup.allCases.reversed()) { item in
+                    let foods = results.filter { $0.group == item }
+                    if !foods.isEmpty { group(item.title, foods) }
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search foods")
-            .appForm()
-            .navigationTitle("Add food")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .sheet(isPresented: $creating) { CreateFoodView(name: search) }
+            RowGroup(note: "Fiber values are typical amounts per serving. Labels on packaged food are more exact.") {
+                ActionRow("Create a food", icon: "pencil-line") { creating = true }
+            }
+        }
+        .screen("Add food", trailing: BarAction(title: "Done") { dismiss() }, hasBack: false)
+        .sheet(isPresented: $creating) { CreateFoodView(name: search).panelSheet() }
+    }
+
+    private func group(_ title: String, _ foods: [Food]) -> some View {
+        RowGroup(title) {
+            ForEach(foods) { food in
+                if food.id != foods.first?.id { Hairline() }
+                row(food)
+            }
         }
     }
 
@@ -227,14 +229,14 @@ struct AddFoodView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name).foregroundStyle(Theme.ink)
+                    Text(food.name).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.muted)
                 }
                 Spacer()
                 if let count = added[food.id] {
-                    Label("\(Int(count)) added", systemImage: "checkmark").font(.app(.footnote, .semibold)).foregroundStyle(Theme.good)
+                    IconText("\(Int(count)) added", icon: "check", size: 14).font(.app(.footnote, .semibold)).foregroundStyle(Theme.good)
                 } else {
-                    Image(systemName: "plus.circle").foregroundStyle(Theme.accent)
+                    Icon("plus", size: 18).foregroundStyle(Theme.accent)
                 }
             }
             .contentShape(Rectangle())
@@ -254,41 +256,32 @@ struct CreateFoodView: View {
     @State private var traits: Set<FoodTrait> = []
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                Stepper("Fiber: \(Format.number(fiber)) g per serving", value: $fiber, in: 0...40, step: 0.5)
-                Picker("Visible pieces", selection: $residue) {
-                    Text("None").tag(Residue?.none)
-                    ForEach(Residue.allCases) { Text($0.title).tag(Residue?.some($0)) }
-                }
-                Picker("Can change color to", selection: $color) {
-                    Text("No change").tag(StoolColor?.none)
-                    ForEach(StoolColor.allCases) { Text($0.title).tag(StoolColor?.some($0)) }
-                }
-                Section("Contains") {
-                    ForEach(FoodTrait.allCases) { trait in
-                        Toggle(trait.title, isOn: Binding(
-                            get: { traits.contains(trait) },
-                            set: { if $0 { traits.insert(trait) } else { traits.remove(trait) } }))
-                    }
-                }
+        Page {
+            InputField("Name", text: $name)
+            RowGroup {
+                StepRow("Fiber per serving", text: "\(Format.number(fiber)) g", value: $fiber, in: 0...40, step: 0.5)
+                Hairline()
+                ChoiceRow("Visible pieces", options: [(nil, "None")] + Residue.allCases.map { (Optional($0), $0.title) }, selection: $residue)
+                Hairline()
+                ChoiceRow("Can change color to", options: [(nil, "No change")] + StoolColor.allCases.map { (Optional($0), $0.title) }, selection: $color)
             }
-            .appForm()
-            .navigationTitle("New food")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        store.addCustomFood(Food(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces), serving: "1 serving",
-                                                 group: .custom, fiber: fiber, color: color, residue: residue,
-                                                 traits: FoodTrait.allCases.filter(traits.contains)))
-                        dismiss()
+            RowGroup("Contains") {
+                FlowLayout {
+                    ForEach(FoodTrait.allCases) { trait in
+                        Chip(title: trait.title, selected: traits.contains(trait)) {
+                            if traits.contains(trait) { traits.remove(trait) } else { traits.insert(trait) }
+                        }
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
+        .screen("New food", trailing: BarAction(title: "Save", isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, action: save), closes: true)
+    }
+
+    private func save() {
+        store.addCustomFood(Food(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces), serving: "1 serving",
+                                 group: .custom, fiber: fiber, color: color, residue: residue,
+                                 traits: FoodTrait.allCases.filter(traits.contains)))
+        dismiss()
     }
 }

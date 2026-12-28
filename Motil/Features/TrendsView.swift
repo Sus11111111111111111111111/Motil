@@ -63,7 +63,7 @@ struct TrendsView: View {
                         }
                         let symptoms = HealthInsights.symptoms(Array(range))
                         if !symptoms.isEmpty {
-                            Divider()
+                            Hairline()
                             Text("Symptoms logged: " + symptoms.prefix(4).map { "\($0.name.lowercased()) on \($0.days == 1 ? "1 day" : "\($0.days) days")" }.joined(separator: ", "))
                                 .font(.app(.subheadline))
                         }
@@ -151,7 +151,8 @@ struct TrendsView: View {
                         .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.app(.caption2)).foregroundStyle(.muted) }
                 }
                 .chartXScale(domain: dateDomain(days), range: .plotDimension(startPadding: 20, endPadding: 6))
-                .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
+                .chartXAxis { DateMarks() }
+                .chartYAxis { NumberMarks() }
             }
         }
     }
@@ -172,8 +173,8 @@ struct TrendsView: View {
                                 Text("After \(pattern.meals) meals").font(.app(.footnote)).foregroundStyle(.muted)
                             }
                             Spacer()
-                            Label("\(Format.number(abs(pattern.difference))) types \(pattern.difference > 0 ? "looser" : "firmer")",
-                                  systemImage: pattern.difference > 0 ? "arrow.right" : "arrow.left")
+                            IconText("\(Format.number(abs(pattern.difference))) types \(pattern.difference > 0 ? "looser" : "firmer")",
+                                     icon: pattern.difference > 0 ? "arrow-right" : "arrow-left", size: 14)
                                 .font(.app(.subheadline)).foregroundStyle(.muted)
                         }
                     }
@@ -260,6 +261,25 @@ struct ChartCard<Plot: View>: View {
     }
 }
 
+/// Axis marks in the app's own type instead of the chart's defaults.
+private struct DateMarks: AxisContent {
+    var body: some AxisContent {
+        AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) { _ in
+            AxisGridLine().foregroundStyle(Theme.hairline)
+            AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.mono(10)).foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+private struct NumberMarks: AxisContent {
+    var body: some AxisContent {
+        AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+            AxisGridLine().foregroundStyle(Theme.hairline)
+            AxisValueLabel().font(.mono(10)).foregroundStyle(Theme.muted)
+        }
+    }
+}
+
 private func dateDomain(_ days: Int) -> ClosedRange<Date> {
     let calendar = Calendar.current
     let start = calendar.startOfDay(for: Day.adding(-(days - 1), to: Date()))
@@ -298,16 +318,16 @@ private struct FormChart: View {
                 }
             }
             .chartXScale(domain: dateDomain(days), range: .plotDimension(startPadding: 20, endPadding: 6))
-            .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
+            .chartXAxis { DateMarks() }
             .chartYScale(domain: 0.5...7.5)
             .chartYAxis {
                 AxisMarks(values: [1, 4, 7]) { mark in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Theme.hairline)
                     AxisValueLabel {
                         switch mark.as(Int.self) {
-                        case 1: Text("Solid")
-                        case 4: Text("Typical")
-                        default: Text("Liquid")
+                        case 1: Text("Solid").font(.mono(10)).foregroundStyle(.muted)
+                        case 4: Text("Typical").font(.mono(10)).foregroundStyle(.muted)
+                        default: Text("Liquid").font(.mono(10)).foregroundStyle(.muted)
                         }
                     }
                 }
@@ -386,9 +406,9 @@ private struct MetricChart: View {
                 }
             }
             .chartXScale(domain: dateDomain(days), range: .plotDimension(startPadding: 20, endPadding: 6))
-            .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
+            .chartXAxis { DateMarks() }
             .chartYScale(domain: 0...max(1, top))
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+            .chartYAxis { NumberMarks() }
             .chartXSelection(value: $touched)
         }
     }
@@ -416,7 +436,10 @@ private struct RhythmChart: View {
                     .foregroundStyle(LinearGradient(colors: [Color(hex: 0x35A4C8), Color(hex: 0x213F95)], startPoint: .top, endPoint: .bottom))
                     .cornerRadius(5)
             }
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+            .chartYAxis { NumberMarks() }
+            .chartXAxis {
+                AxisMarks { _ in AxisValueLabel().font(.mono(10)).foregroundStyle(Theme.muted) }
+            }
         }
     }
 

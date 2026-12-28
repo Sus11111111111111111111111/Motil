@@ -8,7 +8,6 @@ struct StoolLogView: View {
     @State private var confirmDiscard = false
 
     var body: some View {
-        NavigationStack {
             Page(fills: true) {
                 TwoColumns {
                     outcome
@@ -24,15 +23,9 @@ struct StoolLogView: View {
                     timeCard
                 }
             }
-            .navigationTitle(isNew ? "How did it go?" : "Edit log")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(isNew ? "Discard" : "Cancel") {
-                        if isNew { confirmDiscard = true } else { store.flow = nil }
-                    }
-                }
-            }
+            .screen(isNew ? "How did it go?" : "Edit log", leading: BarAction(title: isNew ? "Discard" : "Cancel") {
+                if isNew { confirmDiscard = true } else { store.flow = nil }
+            })
             .safeAreaInset(edge: .bottom) {
                 Button("Save") { store.save(cleaned, isNew: isNew) }
                     .buttonStyle(PrimaryButtonStyle())
@@ -41,11 +34,9 @@ struct StoolLogView: View {
                     .frame(maxWidth: .infinity)
                     .background { BottomFade() }
             }
-            .confirmationDialog("Discard this log?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { store.cancelSession() }
-                Button("Keep editing", role: .cancel) {}
-            }
-        }
+            .dialog("Discard this log?", isPresented: $confirmDiscard, cancel: "Keep editing", actions: [
+                DialogAction(title: "Discard", destructive: true) { store.cancelSession() },
+            ])
     }
 
     /// Clears stool details when nothing came, so they can't skew the statistics.
@@ -139,7 +130,7 @@ struct StoolLogView: View {
             VStack(alignment: .leading, spacing: 18) {
                 ScaleSlider(title: log.passed && log.form.isLoose ? "Did the diarrhea hurt?" : "Did it hurt?",
                             value: $log.pain, low: "No pain", high: "Worst pain")
-                Divider()
+                Hairline()
                 ScaleSlider(title: "How hard did you push?", value: $log.effort, low: "Effortless", high: "Very hard")
             }
         }
@@ -197,10 +188,7 @@ struct StoolLogView: View {
                         Chip(title: sign.title, selected: log.warningSigns.contains(sign), alarming: true) { toggle(sign) }
                     }
                 }
-                TextField("Add a note", text: $log.note, axis: .vertical)
-                    .lineLimit(1...4)
-                    .padding(12)
-                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                InputField("Add a note", text: $log.note, lines: 4)
             }
         }
     }
@@ -213,16 +201,10 @@ struct StoolLogView: View {
     private var timeCard: some View {
         Card {
             VStack(spacing: 14) {
-                DatePicker("When", selection: $log.date, in: ...Date())
-                Divider()
-                Stepper(value: minutes, in: 0...180) {
-                    HStack {
-                        Text("On the toilet")
-                        Spacer()
-                        Text(log.duration == nil ? "Not timed" : (minutes.wrappedValue == 0 ? "Under 1 min" : "\(minutes.wrappedValue) min"))
-                            .foregroundStyle(.muted)
-                    }
-                }
+                DateRow("When", date: $log.date, parts: .both, to: Date())
+                Hairline()
+                StepRow("On the toilet", text: log.duration == nil ? "Not timed" : (minutes.wrappedValue == 0 ? "Under 1 min" : "\(minutes.wrappedValue) min"),
+                        value: minutes, in: 0...180, step: 1)
             }
         }
     }
@@ -238,32 +220,5 @@ struct BottomFade: View {
         ], startPoint: .top, endPoint: .bottom)
         .ignoresSafeArea(edges: .bottom)
         .accessibilityHidden(true)
-    }
-}
-
-struct ScaleSlider: View {
-    var title: String
-    @Binding var value: Int
-    var low: String
-    var high: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title).font(.app(.headline))
-                Spacer()
-                BigNumber(value: "\(value)", unit: "/10", size: 24)
-            }
-            Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...10, step: 1) { Text(title) }
-                .tint(Theme.accent)
-                .accessibilityValue("\(value) out of 10")
-            HStack {
-                Text(low)
-                Spacer()
-                Text(high)
-            }
-            .font(.mono(11))
-            .foregroundStyle(.muted)
-        }
     }
 }

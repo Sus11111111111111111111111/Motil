@@ -528,7 +528,7 @@ struct Orb: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: symbol).font(.system(size: dark ? 17 : 15, weight: .medium)).frame(height: 20)
+            Icon(symbol, size: dark ? 19 : 17).frame(height: 20)
             Text(title).font(.app(.footnote, .medium)).lineLimit(1).minimumScaleFactor(0.7)
             if !detail.isEmpty {
                 Text(detail).font(.app(.caption2)).foregroundStyle(dark ? Theme.mint : Theme.muted).lineLimit(1).minimumScaleFactor(0.7)

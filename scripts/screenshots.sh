@@ -35,7 +35,7 @@ at() { # screen, then how far down the page to open it
 
 # iPad upright, then the same app drawn at the size of a sideways iPad.
 open_device "$IPAD"
-for SCREEN in today food trends care log result condition session welcome plan settings; do shoot "ipad-$SCREEN" -screen $SCREEN; done
+for SCREEN in today food trends care log result condition session welcome plan settings medicine; do shoot "ipad-$SCREEN" -screen $SCREEN; done
 for Y in 0.5 1; do shoot "ipad-today-$Y" -screen today -scroll $Y; shoot "ipad-trends-$Y" -screen trends -scroll $Y; done
 for SCREEN in today food trends care log session; do shoot "wide-$SCREEN" -screen $SCREEN -sideways YES; done
 shoot wide-today-1 -screen today -sideways YES -scroll 1
@@ -50,6 +50,8 @@ at food 0 0.35
 at condition 0 0.5
 at plan 0 0.5 1
 at settings 0 0.6 1
+for SCREEN in addfood newfood addcondition history; do shoot "$SCREEN" -screen $SCREEN; done
+for SCREEN in settings medicine; do shoot "$SCREEN-open" -screen $SCREEN -open YES; done
 for SCREEN in session wrapup over result welcome about medicines; do shoot "$SCREEN" -screen $SCREEN; done
 # Larger text, to catch anything that gets cut off.
 xcrun simctl ui "$DEVICE" content_size accessibility-medium
