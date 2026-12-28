@@ -41,6 +41,7 @@ enum SampleData {
         // The last meal is far enough along to show nutrients on their way.
         d.foods.removeAll { $0.date > now.addingTimeInterval(-5 * 3600) }
         for food in ["avocado", "wholebread", "yogurt"] { d.foods.append(FoodLog(date: now.addingTimeInterval(-5 * 3600), foodID: food)) }
+        for id in ["fissure-acute", "lactose"] { d.setCondition(id, true, at: at(20, 9)) }
         let med = UserMedication(medicationID: "psyllium", name: "Psyllium", instructions: "1 packet in a full glass of water",
                                  times: [ClockTime(hour: 8, minute: 0), ClockTime(hour: 19, minute: 0)], startDate: at(20, 7))
         d.medications = [med]
@@ -53,6 +54,7 @@ enum SampleData {
     private static func addBaby(to d: inout AppData, now: Date) {
         d.baby = Baby(name: "Noor", birthDate: Day.adding(-130, to: now), milk: .both)
         d.babyMode = true
+        for id in ["baby-lactose-infant", "baby-rash"] { d.setBabyCondition(id, true, at: Day.adding(-3, to: now)) }
         let kinds: [BabyStool] = [.loose, .soft, .loose, .watery, .soft, .pellets], colors: [BabyColor] = [.mustard, .tan, .mustard, .green, .brown]
         for hours in stride(from: 1, to: 24 * 25, by: 4) {
             let date = now.addingTimeInterval(-Double(hours) * 3600)

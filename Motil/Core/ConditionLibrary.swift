@@ -109,6 +109,10 @@ enum CareTasks {
 enum ConditionLibrary {
     private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
     static var byID: [String: ConditionInfo] { index.value }
+
+    /// Shown first when choosing. The full list is one tap away.
+    static let common: Set<String> = ["hemorrhoids", "fissure-acute", "fissure-chronic", "abscess", "fistula", "fistulotomy", "itch"]
+
     /// The list for a person's age. Some conditions behave differently before 18.
     static func all(minor: Bool) -> [ConditionInfo] { minor ? all.map { forMinors.value[$0.id] ?? $0 } : all }
 

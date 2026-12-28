@@ -9,16 +9,18 @@ struct CareView: View {
     var body: some View {
         Page(fills: true) {
             HStack(alignment: .bottom) {
-                PageHeader(title: tr("Care"), detail: tr("Your medicines, and guides to read"))
+                PageHeader(title: tr("Care"), detail: tr("Your conditions, medicines and guides"))
                 Spacer(minLength: 8)
                 RoundButton(symbol: "plus", label: tr("Add medicine")) { isAdding = true }
             }
             if layout == .phone {
+                OwnConditions()
                 medicines
                 guides
                 learn
             } else {
                 TwoColumns {
+                    OwnConditions()
                     medicines
                     learn
                 } trailing: {

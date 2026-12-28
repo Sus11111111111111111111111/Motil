@@ -51,6 +51,12 @@ enum BabyLibrary {
         everything.filter { $0.id != lactose[isNewborn(days) ? 1 : 0] }
     }
 
+    /// Lactose intolerance has a newborn and an infant version, and both mean the same thing on the list.
+    static func versions(of id: String) -> [String] { lactose.contains(id) ? lactose : [id] }
+
+    /// The guide for a saved condition, in the version for the child's age now.
+    static func info(_ id: String, days: Int) -> ConditionInfo? { all(days: days).first { versions(of: id).contains($0.id) } }
+
     /// Never at this age without a doctor.
     static var never: [String] {
         [tr("Honey before 12 months. It can cause infant botulism."),

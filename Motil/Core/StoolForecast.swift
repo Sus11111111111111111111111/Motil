@@ -66,7 +66,7 @@ enum Forecaster {
 
         // 1. Start from the person's own recent pattern.
         let recent = data.movements.filter { $0.date <= now }.suffix(10).map { Double($0.form.rawValue) }
-        let prior = 4.0
+        let prior = usualForm(data)
         let base: Double
         if let median = recent.median {
             let trust = min(1, Double(recent.count) / 5)
@@ -82,9 +82,13 @@ enum Forecaster {
             let hours = now.timeIntervalSince(entry.date) / 3600
             guard hours >= 0, hours <= 120 else { continue }
             let arriving = food.pull * arrival(hours, transit)
-            let quick = quickPull(food, hours: hours)
+            let quick = quickPull(food, hours: hours, data: data)
             let total = (arriving + quick) * min(3, entry.servings)
-            if total != 0 { pulls[food.name, default: 0] += total }
+            if total != 0 {
+                // Says why, when it's one of the things the person switched on.
+                let reason = sensitivity(food, hours: hours, data: data) > 0 ? food.traits.first { data.watchedTraits.contains($0) } : nil
+                pulls[reason.map { "\(food.name) · \($0.title.lowercased())" } ?? food.name, default: 0] += total
+            }
         }
         var shift = 0.0
         for (name, value) in pulls {
@@ -176,9 +180,25 @@ enum Forecaster {
         return Array(samples.suffix(7)).median
     }
 
-    /// Things that act within hours rather than waiting a full transit.
-    private static func quickPull(_ food: Food, hours: Double) -> Double {
+    /// Where to start while there are few logs.
+    private static func usualForm(_ data: AppData) -> Double {
+        if data.hasCondition("constipation", "ibs-c") { return 2.7 }
+        if data.hasCondition("ibs-d", "gastroenteritis") { return 5.5 }
+        return 4
+    }
+
+    /// Lactose, gluten and FODMAPs only count for people who switched on a condition that reacts to them.
+    private static func sensitivity(_ food: Food, hours: Double, data: AppData) -> Double {
         var pull = 0.0
+        if food.traits.contains(.lactose), hours <= 24, data.hasCondition("lactose") { pull += 0.9 }
+        if food.traits.contains(.gluten), hours <= 72, data.hasCondition("celiac") { pull += 0.6 }
+        if food.traits.contains(.fodmap), hours <= 36, data.hasCondition("ibs-d", "ibs-m") { pull += 0.4 }
+        return pull
+    }
+
+    /// Things that act within hours rather than waiting a full transit.
+    private static func quickPull(_ food: Food, hours: Double, data: AppData) -> Double {
+        var pull = sensitivity(food, hours: hours, data: data)
         for trait in food.traits {
             switch trait {
             case .caffeine where hours <= 6: pull += 0.15

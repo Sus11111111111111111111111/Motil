@@ -144,13 +144,14 @@ struct BabyCareView: View {
         Page(fills: true) {
             PageHeader(title: tr("Care"), detail: tr("Guides for \(baby.stage().title.lowercased())"))
             TwoColumns {
+                OwnConditions(baby: baby)
                 SectionTitle(text: tr("Conditions explained"))
                 GuideLinks(list: BabyLibrary.all(days: baby.days()), months: baby.months())
                 Card {
                     VStack(spacing: 16) {
                         NavigationLink { BabyWarningView() } label: { link(tr("When to get help"), "stethoscope") }
                         Hairline()
-                        NavigationLink { LactoseGuideView() } label: { link(tr("Lactose intolerance by age"), "milk") }
+                        NavigationLink { LactoseGuideView(start: BabyLibrary.isNewborn(baby.days()) ? 0 : 1) } label: { link(tr("Lactose intolerance by age"), "milk") }
                         Hairline()
                         NavigationLink { SourcesView() } label: { link(tr("Where our facts come from"), "info") }
                     }
@@ -210,6 +211,8 @@ struct LactoseGuideView: View {
     var body: some View {
         Page {
             PillPicker(options: [(Age.newborn, tr("Newborn")), (Age.infant, tr("Infant")), (Age.minor, tr("Under 18")), (Age.adult, tr("Adult"))], selection: $age)
+            // The switch belongs to the version for this person's own age.
+            if age == Age.allCases[start] { HaveItSwitch(info: info, forBaby: start < 2) }
             ConditionFacts(info: info, months: age == .newborn ? 0 : age == .infant ? 12 : nil)
         }
         .screen(tr("Lactose intolerance"))

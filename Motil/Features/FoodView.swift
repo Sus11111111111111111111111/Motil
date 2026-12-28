@@ -105,6 +105,7 @@ private struct FoodRow: View {
                 Text(food?.name ?? tr("Removed food")).font(.app(.subheadline, .medium))
                 Text("\(entry.date.shown(date: .omitted, time: .shortened)) · \(Format.number(entry.servings)) × \(food?.serving ?? tr("serving"))")
                     .font(.app(.footnote)).foregroundStyle(.muted)
+                WatchNote(food: food)
             }
             Spacer()
             Text(tr("\(Format.number((food?.fiber ?? 0) * entry.servings)) g")).font(.mono(12, medium: true)).foregroundStyle(.muted)
@@ -232,6 +233,7 @@ struct AddFoodView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.name).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     Text(tr("\(food.serving) · \(Format.number(food.fiber)) g fiber")).font(.app(.footnote)).foregroundStyle(.muted)
+                    WatchNote(food: food)
                 }
                 Spacer()
                 if let count = added[food.id] {

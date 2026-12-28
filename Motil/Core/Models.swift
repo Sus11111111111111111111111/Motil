@@ -213,17 +213,19 @@ struct WaterLog: Codable, Identifiable, Equatable {
 
 // MARK: - Care
 
-/// Saved by versions up to build 8. The app no longer adds, shows or uses these. They stay readable so older data still loads.
+/// A condition the person says a doctor told them they have. The app never adds one by itself.
 struct UserCondition: Codable, Identifiable, Equatable {
     var id = UUID()
     /// Key into `ConditionLibrary`, or "other".
     var conditionID: String
     var customName: String?
-    /// When this episode, treatment or operation started.
+    /// When it was added. Older versions asked when it started.
     var startDate: Date
-    /// A date given by the person's own clinician. Always wins over the app's range.
+    /// Only from older versions.
     var clinicianDate: Date?
     var resolvedDate: Date?
+
+    var isActive: Bool { resolvedDate == nil }
 }
 
 struct ClockTime: Codable, Equatable, Hashable, Comparable {
@@ -257,7 +259,7 @@ struct DoseLog: Codable, Identifiable, Equatable {
     var slot: String?
 }
 
-/// Saved by versions up to build 8, like `UserCondition`.
+/// Saved by versions up to build 8. Nothing uses it now. It stays readable so older data still loads.
 struct PlanTick: Codable, Equatable, Hashable {
     /// "yyyy-MM-dd"
     var day: String
@@ -386,6 +388,37 @@ extension AppData {
         let own = checkIns.filter { $0.automatic != true }.map(\.date)
         return (stools.map(\.date) + foods.map(\.date) + doses.map(\.date) + own + diaperLogs.map(\.date) + feedLogs.map(\.date))
             .contains { calendar.isDate($0, inSameDayAs: day) }
+    }
+
+    var activeConditions: [UserCondition] { Self.listed(conditions) }
+    var activeBabyConditions: [UserCondition] { Self.listed(babyCare) }
+
+    /// The same condition switched on from two devices counts once.
+    private static func listed(_ all: [UserCondition]) -> [UserCondition] {
+        var seen = Set<String>()
+        return all.filter { $0.isActive && seen.insert($0.conditionID + ($0.customName ?? "")).inserted }
+    }
+
+    func hasCondition(_ ids: String...) -> Bool { activeConditions.contains { ids.contains($0.conditionID) } }
+
+    mutating func setCondition(_ id: String, _ isOn: Bool, at date: Date = Date()) {
+        conditions.removeAll { $0.conditionID == id }
+        if isOn { conditions.append(UserCondition(conditionID: id, startDate: date)) }
+    }
+
+    mutating func setBabyCondition(_ id: String, _ isOn: Bool, at date: Date = Date()) {
+        let same = BabyLibrary.versions(of: id)
+        babyCare.removeAll { same.contains($0.conditionID) }
+        if isOn { babyCare.append(UserCondition(conditionID: id, startDate: date)) }
+    }
+
+    /// What to look out for on the food pages, from the conditions the person switched on.
+    var watchedTraits: Set<FoodTrait> {
+        var out = Set<FoodTrait>()
+        if hasCondition("lactose") { out.insert(.lactose) }
+        if hasCondition("celiac") { out.insert(.gluten) }
+        if hasCondition("ibs-c", "ibs-d", "ibs-m") { out.insert(.fodmap) }
+        return out
     }
 
     var activeMedications: [UserMedication] { medications.filter(\.isActive) }

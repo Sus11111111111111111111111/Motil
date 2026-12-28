@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    private enum Step: Int, CaseIterable { case welcome, baby, about, medicines, timer, permissions }
+    private enum Step: Int, CaseIterable { case welcome, baby, about, conditions, medicines, timer, permissions }
 
     @Environment(AppStore.self) private var store
     @State private var step = Step.welcome
@@ -9,6 +9,7 @@ struct OnboardingView: View {
     @State private var baby = Baby(birthDate: Date())
     @State private var forBaby = false
     @State private var notificationsOn = false
+    @State private var picked: Set<String> = []
     @State private var pickedMeds: Set<String> = []
     @State private var otherMeds: [String] = []
     @State private var newMed = ""
@@ -33,7 +34,7 @@ struct OnboardingView: View {
             }
             .debugAnchor()
             Button(step == .baby || step == .permissions ? tr("Start") : (step == .welcome ? tr("Get started") : tr("Continue"))) {
-                if step == .baby { store.save(baby) } else if step == .permissions { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, medications: medications) } else { addOther(); move(1) }
+                if step == .baby { store.save(baby) } else if step == .permissions { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, conditionIDs: picked, medications: medications) } else { addOther(); move(1) }
             }
             .buttonStyle(PrimaryButtonStyle())
             // Sex sets the fiber goal, so it has to be answered.
@@ -49,6 +50,7 @@ struct OnboardingView: View {
             switch UserDefaults.standard.string(forKey: "screen") {
             case "medicines": pickedMeds = ["povidone"]; step = .medicines
             case "babypage": forBaby = true; baby = Baby(birthDate: Day.adding(-9, to: Date())); step = .baby
+            case "conditions": picked = ["lactose"]; step = .conditions
             case "about": profile.age = 12; profile.fiberGroup = .women; step = .about
             default: break
             }
@@ -82,6 +84,7 @@ struct OnboardingView: View {
         case .welcome: welcome
         case .baby: babyPage
         case .about: about
+        case .conditions: conditions
         case .medicines: medicines
         case .timer: timer
         case .permissions: permissions
@@ -142,6 +145,16 @@ struct OnboardingView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var conditions: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            heading(tr("Has a doctor told you about any of these?"), tr("Motil uses your answer to keep the right guides close, mark foods to watch and predict your stool. Skip this if none fit."))
+            ConditionChips(list: ConditionLibrary.all(minor: profile.isMinor), common: ConditionLibrary.common, isOn: picked.contains) { id, isOn in
+                if isOn { picked.insert(id) } else { picked.remove(id) }
+            }
+            Text(tr("Pick only what a doctor has told you. Motil doesn't decide what anyone has.")).font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
 

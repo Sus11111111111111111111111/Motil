@@ -51,7 +51,7 @@ enum Tips {
         if recent.contains(where: { $0.passed && $0.form.isHard }) { contexts.append(.hard) }
         if recent.contains(where: { $0.passed && $0.form.isLoose }) { contexts.append(.loose) }
         if recent.contains(where: { !$0.residues.isEmpty }) { contexts.append(.residue) }
-        if recent.contains(where: { $0.pain >= 3 }) { contexts.append(.anorectal) }
+        if recent.contains(where: { $0.pain >= 3 }) || data.activeConditions.contains(where: { ConditionLibrary.byID[$0.conditionID]?.group == .anorectal }) { contexts.append(.anorectal) }
         let yesterday = Day.adding(-1, to: now, calendar)
         let ate = data.fiber(on: yesterday, calendar)
         if ate > 0 && ate < data.profile.fiberGoal * 0.6 { contexts.append(.lowFiber) }

@@ -42,7 +42,7 @@ For children of 2 and under: diapers, feeds, care by age and warning signs. It h
 
 ## What the app doesn't do
 
-Motil records, compares and informs. It doesn't say what someone has, keeps no list of their conditions, and sets no treatment plan. The condition guides are general reading, the same for everyone of that age. Conditions and plan steps saved by build 8 and earlier still load, but nothing uses them.
+Motil records, compares and informs. It doesn't say what someone has, and sets no treatment plan. People can switch on conditions a doctor told them about. That keeps the guide close, marks foods to watch and adjusts the stool prediction. Your own list and the baby's are separate, and switching one on never changes the other. Plan steps saved by build 8 and earlier still load, but nothing uses them.
 
 ## Where the food is
 

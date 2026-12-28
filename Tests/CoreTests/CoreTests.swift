@@ -341,16 +341,41 @@ final class CoreTests: XCTestCase {
         }
     }
 
-    /// Conditions saved by older versions still load and sync, and change nothing.
-    func testOldConditionsAreIgnored() throws {
+    /// Lactose, gluten and FODMAPs count only for people who said they have a condition that reacts to them.
+    func testForecastFollowsTheConditionsPeopleSwitchOn() {
         let now = Date()
+        for (food, id) in [("milk", "lactose"), ("wholebread", "celiac")] {
+            var d = AppData()
+            d.foods = [FoodLog(date: now.addingTimeInterval(-6 * 3600), foodID: food)]
+            let before = Forecaster.forecast(d, now: now)
+            d.setCondition(id, true)
+            let after = Forecaster.forecast(d, now: now)
+            XCTAssertGreaterThan(after.expected, before.expected + 0.3, id)
+            XCTAssertTrue(after.drivers.contains { $0.text.contains("contains") }, id)
+            d.setCondition(id, false)
+            XCTAssertEqual(Forecaster.forecast(d, now: now), before, id)
+            XCTAssertTrue(d.watchedTraits.isEmpty)
+        }
         var d = AppData()
-        d.stools = [log(3, .smooth, now: now)]
-        d.foods = [FoodLog(date: now.addingTimeInterval(-7200), foodID: "milk")]
-        let before = Forecaster.forecast(d, now: now).expected
-        d.conditions = [UserCondition(conditionID: "lactose", startDate: now)]
-        XCTAssertEqual(Forecaster.forecast(d, now: now).expected, before)
-        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)).conditions.count, 1)
+        d.setCondition("constipation", true)
+        XCTAssertLessThan(Forecaster.forecast(d, now: now).expected, 3.5)
+    }
+
+    func testSwitchingAConditionTwiceKeepsOne() {
+        var d = AppData()
+        d.setCondition("celiac", true); d.setCondition("celiac", true)
+        XCTAssertEqual(d.activeConditions.count, 1)
+        d.conditions.append(UserCondition(conditionID: "celiac", startDate: Date())) // From another device.
+        XCTAssertEqual(d.activeConditions.count, 1)
+        d.setCondition("celiac", false)
+        XCTAssertFalse(d.hasCondition("celiac"))
+        XCTAssertTrue(d.conditions.isEmpty)
+        // Added while newborn, switched off months later.
+        d.setBabyCondition("baby-lactose-newborn", true)
+        XCTAssertEqual(BabyLibrary.info("baby-lactose-newborn", days: 90)?.id, "baby-lactose-infant")
+        XCTAssertTrue(d.conditions.isEmpty)
+        d.setBabyCondition("baby-lactose-infant", false)
+        XCTAssertTrue(d.activeBabyConditions.isEmpty)
     }
 
     func testEncouragementNeverTalksOverAWarning() {
@@ -513,7 +538,7 @@ final class BabyTests: XCTestCase {
         XCTAssertNoThrow(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json)))
     }
 
-    /// Two lists saved by older versions. Neither ever changes the other.
+    /// Turning a condition on for yourself never turns it on for the baby, and the other way around.
     func testYourConditionsAndTheBabysAreSeparate() {
         XCTAssertTrue(Set(ConditionLibrary.all.map(\.id)).isDisjoint(with: BabyLibrary.everything.map(\.id)))
         XCTAssertTrue(BabyLibrary.everything.allSatisfy { $0.id.hasPrefix("baby-") })

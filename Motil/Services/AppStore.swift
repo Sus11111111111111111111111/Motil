@@ -152,7 +152,9 @@ final class AppStore {
     func deleteDiaper(_ id: UUID) { change { $0.diaperLogs.removeAll { $0.id == id } } }
     func deleteFeed(_ id: UUID) { change { $0.feedLogs.removeAll { $0.id == id } } }
 
-    /// Removes the baby with every diaper and feed.
+    func setBabyCondition(_ id: String, _ isOn: Bool) { change { $0.setBabyCondition(id, isOn) } }
+
+    /// Removes the baby with every diaper, feed and condition.
     func removeBaby() {
         change { data in
             data.baby = nil
@@ -238,6 +240,16 @@ final class AppStore {
 
     // MARK: Care
 
+    func setCondition(_ id: String, _ isOn: Bool) { change { $0.setCondition(id, isOn) } }
+
+    /// Takes one off either list, also the ones older versions let people name themselves.
+    func removeCondition(_ id: UUID) {
+        change { data in
+            data.conditions.removeAll { $0.id == id }
+            data.babyCare.removeAll { $0.id == id }
+        }
+    }
+
     func save(_ medication: UserMedication) {
         change { data in
             if let i = data.medications.firstIndex(where: { $0.id == medication.id }) { data.medications[i] = medication } else { data.medications.append(medication) }
@@ -275,10 +287,11 @@ final class AppStore {
         Task { await notifications.refresh(data) }
     }
 
-    func finishOnboarding(profile: Profile, medications: [UserMedication]) {
+    func finishOnboarding(profile: Profile, conditionIDs: Set<String>, medications: [UserMedication]) {
         change { data in
             data.profile = profile
             data.profile.onboarded = true
+            for id in conditionIDs.sorted() { data.setCondition(id, true) }
             data.medications = medications
             data.babyMode = false
         }

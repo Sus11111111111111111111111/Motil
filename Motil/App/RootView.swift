@@ -21,12 +21,13 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "screen") {
-        case "medicines", "welcome", "about", "babypage": OnboardingView()
+        case "medicines", "welcome", "about", "conditions", "babypage": OnboardingView()
         case "settings": SettingsView()
         case "addfood": AddFoodView()
         case "newfood": CreateFoodView(name: tr("Lentil soup"))
         case "guides": NavigationStack { GuideListView(list: ConditionLibrary.all, group: .anorectal) }
-        case "guide": NavigationStack { GuideView(info: ConditionLibrary.byID["fissure-acute"]!) }
+        case "choose": ChooseConditionsView()
+        case "guide": NavigationStack { GuideView(info: ConditionLibrary.byID["lactose"]!) }
         case "medicine": MedicationEditView(existing: store.data.medications.first)
         case "history": NavigationStack { HistoryView() }
         case "lactose": NavigationStack { LactoseGuideView(start: 0) }
