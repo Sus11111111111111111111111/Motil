@@ -1,6 +1,6 @@
 # Motil
 
-An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no accounts, no server, no third-party code.
+An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and anal health. SwiftUI, no accounts. Uses Firebase for basic usage data; logs and Apple Health data are never sent.
 
 ## Get the IPA
 
@@ -11,6 +11,10 @@ An iPhone app can only be compiled with Apple's Xcode, so pick one:
 - **Straight to your phone:** open `Motil.xcodeproj`, choose your team under *Signing & Capabilities*, change the bundle identifier to your own, connect your iPhone and press Run.
 
 The IPA isn't signed for a device. Sign it with your own certificate, or let a tool such as Sideloadly or AltStore sign it as it installs. Apple Health only works when the provisioning profile includes HealthKit and the signing tool keeps the app's entitlements. Without it, everything else still works.
+
+## Firebase
+
+Download `GoogleService-Info.plist` from the Firebase console. On a Mac, put it in the `Motil` folder. For GitHub builds, paste its contents into a repository secret named `GOOGLE_SERVICE_INFO` (*Settings > Secrets and variables > Actions*). Git ignores the file. Without it the app still works, with Firebase off.
 
 ## Layout
 

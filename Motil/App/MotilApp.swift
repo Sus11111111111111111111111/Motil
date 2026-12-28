@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MotilApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MotilApp.makeStore()
     @Environment(\.scenePhase) private var phase
 

@@ -58,7 +58,9 @@ struct SettingsView: View {
                 } header: {
                     Text("Your data")
                 } footer: {
-                    Text("Everything stays on this device and in your own backups. Motil has no account and no server.")
+                    Text(AppDelegate.canStartFirebase
+                         ? "Your logs and Apple Health data stay on this device and in your own backups. Motil has no account. It sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase."
+                         : "Everything stays on this device and in your own backups. Motil has no account and no server.")
                 }
                 Section { NavigationLink("Sources") { SourcesView() } } footer: {
                     Text("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")

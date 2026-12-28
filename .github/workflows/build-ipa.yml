@@ -14,6 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
+      # The repo is public, so the Firebase config comes from a secret. Without it the app runs with Firebase off.
+      - name: Add the Firebase config
+        env:
+          CONFIG: ${{ secrets.GOOGLE_SERVICE_INFO }}
+        run: |
+          if [ -z "$CONFIG" ]; then echo "::warning::No GOOGLE_SERVICE_INFO secret, so Firebase is off in this build"; exit 0; fi
+          printf '%s' "$CONFIG" > Motil/GoogleService-Info.plist
+          plutil -lint Motil/GoogleService-Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' Motil/GoogleService-Info.plist)" = app.motil.ios
       - run: ./scripts/build-ipa.sh
       - uses: actions/upload-artifact@v4
         with:
