@@ -6,7 +6,7 @@ An iPhone and iPad app (iOS and iPadOS 17+) for tracking digestion, stool and an
 
 An iPhone app can only be compiled with Apple's Xcode, so pick one:
 
-- **GitHub:** push this folder to a repository. The *Build IPA* workflow runs by itself and attaches `Motil-ipa` and `screenshots` to the run.
+- **GitHub:** push this folder to a repository. The *Build IPA* workflow runs by itself and attaches `Motil-ipa` and the pictures to the run.
 - **A Mac:** run `./scripts/build-ipa.sh`. The file lands in `build/Motil.ipa`. Needs Xcode 26 or later.
 - **Straight to your phone:** open `Motil.xcodeproj`, choose your team under *Signing & Capabilities*, change the bundle identifier to your own, connect your iPhone and press Run.
 
@@ -26,6 +26,18 @@ Syncing needs the Google provider turned on under *Authentication*, and the rule
 | `Motil/Services` | Saved data, Apple Health, notifications |
 | `Motil/Features` | Screens |
 | `Motil/Design` | Colors, components, stool drawings |
+
+## Languages
+
+English and Arabic, right to left. Sentences are written in English in the code as `tr("...")`. The Arabic is in `Motil/Text/Arabic.json`, keyed by the English sentence, with plural forms where a number changes the wording. Anything missing shows in English.
+
+## Baby mode
+
+For children of 2 and under: diapers, feeds, care by age and warning signs. It has its own logs, and follows one child at a time.
+
+## Credits
+
+Icons are from Lucide. Arabic text is set in IBM Plex Sans Arabic. Their licenses are in `Motil/Fonts`.
 
 ## Medical content
 

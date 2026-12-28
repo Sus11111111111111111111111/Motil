@@ -13,7 +13,7 @@ struct StoolArt: View {
             .shadow(color: Theme.ink.opacity(0.14), radius: 10, y: 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement()
-            .accessibilityLabel("Type \(form.rawValue), \(form.title), \(color.title)")
+            .accessibilityLabel("\(tr("Type \(form.rawValue)")), \(form.title), \(color.title)")
     }
 }
 
