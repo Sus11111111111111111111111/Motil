@@ -28,8 +28,9 @@ jobs:
           name: Motil-ipa
           path: build/Motil.ipa
           if-no-files-found: error
-  # Four Macs take the pictures side by side. Slow or missing ones never hold back a good IPA.
+  # Four Macs take the pictures side by side, once the IPA is out. Slow or missing ones never hold it back.
   screenshots:
+    needs: draft
     if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
