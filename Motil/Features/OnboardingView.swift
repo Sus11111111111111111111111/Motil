@@ -12,6 +12,7 @@ struct OnboardingView: View {
     @State private var pickedMeds: Set<String> = []
     @State private var otherMeds: [String] = []
     @State private var newMed = ""
+    @State private var healthProblem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -192,12 +193,20 @@ struct OnboardingView: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Apple Health", systemImage: "heart.fill").font(.headline)
-                    Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.subheadline).foregroundStyle(.secondary)
-                    Button(profile.healthOn ? "Connected" : "Connect") {
-                        Task { profile.healthOn = await store.health.requestAccess() }
+                    if HealthService.isAllowedBySigning {
+                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.subheadline).foregroundStyle(.secondary)
+                        Button(profile.healthOn ? "Connected" : "Connect") {
+                            Task {
+                                healthProblem = await store.health.requestAccess()
+                                profile.healthOn = healthProblem == nil
+                            }
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(profile.healthOn)
+                        if let healthProblem { Text(healthProblem).font(.subheadline) }
+                    } else {
+                        Text(HealthService.signingProblem).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    .buttonStyle(QuietButtonStyle())
-                    .disabled(profile.healthOn)
                 }
             }
         }

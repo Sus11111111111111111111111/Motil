@@ -117,6 +117,7 @@ struct StrainCard: View {
         if store.data.profile.healthOn && log.duration != nil {
             return "No usable heart rate yet for this session. Apple Watch checks only every few minutes at rest, and readings can arrive late."
         }
-        return "An estimate from how it felt, stool form and time. Connect Apple Health in Settings to add heart rate."
+        let base = "An estimate from how it felt, stool form and time."
+        return HealthService.isAllowedBySigning ? base + " Connect Apple Health in Settings to add heart rate." : base
     }
 }

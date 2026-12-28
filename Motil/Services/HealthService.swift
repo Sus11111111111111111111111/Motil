@@ -8,13 +8,26 @@ final class HealthService {
     private let resting = HKQuantityType(.restingHeartRate)
     private let perMinute = HKUnit.count().unitDivided(by: .minute())
 
-    func requestAccess() async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable() else { return false }
+    static let signingProblem = "This copy of Motil was signed without Apple Health access. Tools like Sideloadly usually leave it out with a free Apple Account, so iOS blocks it. Everything except heart rate still works."
+
+    /// False when the signing profile inside the app leaves out Health. iOS then refuses every request without asking.
+    /// Simulator and App Store copies have no profile file, so they count as allowed.
+    static let isAllowedBySigning: Bool = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let profile = try? Data(contentsOf: url) else { return true }
+        return SigningProfile.allowsHealth(profile)
+    }()
+
+    /// Returns nil once iOS has accepted the request, or a sentence saying why it didn't.
+    func requestAccess() async -> String? {
+        guard HKHealthStore.isHealthDataAvailable() else { return "Apple Health isn't available on this device." }
+        guard Self.isAllowedBySigning else { return Self.signingProblem }
         do {
             try await store.requestAuthorization(toShare: [], read: [heartRate, resting])
-            return true
+            return nil
         } catch {
-            return false
+            let reason = error.localizedDescription
+            return reason.localizedCaseInsensitiveContains("entitlement") ? Self.signingProblem : "Apple Health couldn't connect. iOS said: \(reason)"
         }
     }
 

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var confirmErase = false
     @State private var notificationsAllowed = true
     @State private var alarmRefused = false
+    @State private var healthProblem: String?
 
     var body: some View {
         NavigationStack {
@@ -48,13 +49,19 @@ struct SettingsView: View {
                     if !notificationsAllowed { Text("Notifications are off, so the timer can't alert you when your phone is locked.") }
                 }
                 Section {
-                    if store.data.profile.healthOn {
+                    if !HealthService.isAllowedBySigning {
+                        LabeledContent("Apple Health", value: "Not available")
+                    } else if store.data.profile.healthOn {
                         LabeledContent("Apple Health", value: "Connected")
                     } else {
-                        Button("Connect Apple Health") { Task { await store.connectHealth() } }
+                        Button("Connect Apple Health") { Task { healthProblem = await store.connectHealth() } }
                     }
                 } footer: {
-                    Text("Motil only reads heart rate. If nothing shows up, check Health, then your profile picture, Apps, Motil.")
+                    if !HealthService.isAllowedBySigning {
+                        Text(HealthService.signingProblem)
+                    } else {
+                        Text(healthProblem ?? "Motil only reads heart rate. If nothing shows up, check Health, then your profile picture, Apps, Motil.")
+                    }
                 }
                 Section {
                     if let exportURL { ShareLink("Export logs (CSV)", item: exportURL) }

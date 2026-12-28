@@ -226,11 +226,12 @@ final class AppStore {
 
     // MARK: Apple Health
 
-    func connectHealth() async {
-        let ok = await health.requestAccess()
-        updateProfile { $0.healthOn = ok }
-        if ok { await fillMissingHeartRates() }
-        else { notice = "Apple Health isn't available in this copy of the app. Everything else works without it." }
+    /// Returns what went wrong, so the screen that asked can show it. An alert here would be hidden behind the Settings sheet.
+    func connectHealth() async -> String? {
+        let problem = await health.requestAccess()
+        updateProfile { $0.healthOn = problem == nil }
+        if problem == nil { await fillMissingHeartRates() }
+        return problem
     }
 
     /// Watch readings can reach the phone late, so recent sessions are checked again each time the app opens.

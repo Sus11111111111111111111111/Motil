@@ -76,6 +76,16 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(old.profile.limitAlarm)
     }
 
+    func testSigningProfileTellsWhetherHealthIsAllowed() throws {
+        func profile(_ entitlements: [String: Any]) throws -> Data {
+            let plist = try PropertyListSerialization.data(fromPropertyList: ["Entitlements": entitlements], format: .xml, options: 0)
+            return Data([0x30, 0x82, 0xFF, 0x00]) + plist + Data([0x00, 0xA0, 0xFF])
+        }
+        XCTAssertTrue(SigningProfile.allowsHealth(try profile(["com.apple.developer.healthkit": true])))
+        XCTAssertFalse(SigningProfile.allowsHealth(try profile(["get-task-allow": true])))
+        XCTAssertTrue(SigningProfile.allowsHealth(Data([1, 2, 3])))
+    }
+
     // MARK: Forecast
 
     func testNoDataGivesTypicalBrownLowConfidence() {
