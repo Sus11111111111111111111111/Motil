@@ -1,16 +1,14 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    private enum Step: Int, CaseIterable { case welcome, baby, about, conditions, medicines, timer, permissions, plan }
+    private enum Step: Int, CaseIterable { case welcome, baby, about, medicines, timer, permissions }
 
     @Environment(AppStore.self) private var store
     @State private var step = Step.welcome
     @State private var profile = Profile()
     @State private var baby = Baby(birthDate: Date())
     @State private var forBaby = false
-    @State private var picked: Set<String> = []
     @State private var notificationsOn = false
-    @State private var showAllConditions = false
     @State private var pickedMeds: Set<String> = []
     @State private var otherMeds: [String] = []
     @State private var newMed = ""
@@ -34,8 +32,8 @@ struct OnboardingView: View {
                     .readableWidth(640)
             }
             .debugAnchor()
-            Button(step == .baby ? tr("Start") : step == .plan ? tr("Start my plan") : (step == .welcome ? tr("Get started") : (step == .permissions ? tr("Make my plan") : tr("Continue")))) {
-                if step == .baby { store.save(baby) } else if step == .plan { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, conditionIDs: orderedPicks, medications: medications) } else { addOther(); move(1) }
+            Button(step == .baby || step == .permissions ? tr("Start") : (step == .welcome ? tr("Get started") : tr("Continue"))) {
+                if step == .baby { store.save(baby) } else if step == .permissions { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, medications: medications) } else { addOther(); move(1) }
             }
             .buttonStyle(PrimaryButtonStyle())
             // Sex sets the fiber goal, so it has to be answered.
@@ -49,17 +47,14 @@ struct OnboardingView: View {
         #if DEBUG
         .onAppear {
             switch UserDefaults.standard.string(forKey: "screen") {
-            case "medicines": picked = ["hemorrhoids"]; pickedMeds = ["povidone"]; step = .medicines
+            case "medicines": pickedMeds = ["povidone"]; step = .medicines
             case "babypage": forBaby = true; baby = Baby(birthDate: Day.adding(-9, to: Date())); step = .baby
             case "about": profile.age = 12; profile.fiberGroup = .women; step = .about
-            case "plan": profile.name = tr("Sam"); profile.age = 12; profile.fiberGroup = .women; picked = ["fissure-acute", "constipation"]; step = .plan
             default: break
             }
         }
         #endif
     }
-
-    private var orderedPicks: [String] { ConditionLibrary.all.map(\.id).filter(picked.contains) }
 
     private var medications: [UserMedication] {
         MedicationLibrary.all.filter { pickedMeds.contains($0.id) }.map { UserMedication(medicationID: $0.id, name: $0.name, startDate: Date()) }
@@ -87,16 +82,10 @@ struct OnboardingView: View {
         case .welcome: welcome
         case .baby: babyPage
         case .about: about
-        case .conditions: conditions
         case .medicines: medicines
         case .timer: timer
         case .permissions: permissions
-        case .plan: plan
         }
-    }
-
-    private func isShown(_ info: ConditionInfo) -> Bool {
-        showAllConditions || info.group != .anorectal || ConditionLibrary.common.contains(info.id) || picked.contains(info.id)
     }
 
     private func heading(_ title: String, _ detail: String) -> some View {
@@ -109,7 +98,7 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 20) {
             GutPicture(figure: forBaby ? .baby : .adult, showsLabel: false).frame(maxHeight: 360).frame(maxWidth: .infinity).padding(.top, -10)
-            heading(tr("Know your gut"), tr("Motil tracks what goes in, what comes out, and how it feels, then builds a plan around you."))
+            heading(tr("Know your gut"), tr("Motil tracks what goes in, what comes out, and how it feels, and shows you the pattern."))
             LanguagePicker()
             if store.data.baby == nil {
                 Text(tr("Who is it for?")).font(.app(.headline))
@@ -117,7 +106,7 @@ struct OnboardingView: View {
             } else {
                 Button(tr("Back to your baby")) { store.show(baby: true) }.buttonStyle(QuietButtonStyle())
             }
-            BulletList(items: [tr("Shorter, easier bathroom visits"), tr("A forecast built from what you eat"), tr("A daily plan while you heal")], symbol: "check", tint: Theme.good)
+            BulletList(items: [tr("Shorter, easier bathroom visits"), tr("A forecast built from what you eat"), tr("Reminders for the medicines you use")], symbol: "check", tint: Theme.good)
             Text(tr("For any age. Under 18, use it together with a parent or guardian. Motil gives general information and doesn't replace medical care. In an emergency, call your local emergency number."))
                 .font(.app(.footnote)).foregroundStyle(.muted)
         }
@@ -156,92 +145,11 @@ struct OnboardingView: View {
         }
     }
 
-    /// The plan is built from the answers so far, exactly the way the Care page builds it.
-    private var plan: some View {
-        let chosen = orderedPicks.map { UserCondition(conditionID: $0, startDate: Date()) }
-        let plan = CarePlan.make(profile: profile, conditions: chosen)
-        let name = profile.name.trimmingCharacters(in: .whitespaces)
-        return VStack(alignment: .leading, spacing: 16) {
-            heading(name.isEmpty ? tr("Your plan is ready") : tr("\(name), your plan is ready"),
-                    plan.goals.isEmpty ? tr("A few daily habits that keep most guts happy.") : tr("Built from what you told us. Small steps, most days."))
-            ForEach(Array(plan.goals.enumerated()), id: \.element.id) { index, goal in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(goal.name).font(.app(.title2))
-                    Text(goal.outlook).font(.app(.subheadline, .semibold))
-                    if let focus = goal.focus {
-                        Text(tr("First: \(focus.title.lowercased()). \(focus.detail)")).font(.app(.subheadline, .medium))
-                    } else {
-                        Text(goal.note).font(.app(.subheadline, .medium))
-                    }
-                    if goal.needsClinician { Text(tr("This one needs a clinician. The plan helps in between visits.")).font(.app(.subheadline, .medium)) }
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onWash([Wash.lagoon, .periwinkle, .rose][index % 3], radius: Theme.corner)
-            }
-            Card {
-                VStack(alignment: .leading, spacing: 18) {
-                    PanelTitle(text: tr("Every day"), note: tr("\(plan.steps.count) steps"))
-                    ForEach(PlanMoment.allCases) { moment in
-                        let steps = plan.steps(at: moment)
-                        if !steps.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                MonoLabel(text: moment.title)
-                                ForEach(steps) { step in
-                                    HStack(alignment: .top, spacing: 14) {
-                                        Icon(step.symbol, size: 17).frame(width: 34, height: 34)
-                                            .background(Theme.raised, in: Circle())
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(step.title).font(.app(.subheadline, .semibold))
-                                            Text(step.detail).font(.app(.footnote)).foregroundStyle(.muted)
-                                        }
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(tr("One step counts")).font(.app(.title3))
-                    Text(tr("You don't have to do it all. Tick off what you manage, and Motil will cheer you on and keep track of what helps."))
-                        .font(.app(.subheadline)).foregroundStyle(.muted)
-                }
-            }
-            if profile.isMinor { ForEach(orderedPicks.filter { ["warts", "sti"].contains($0) }, id: \.self) { MinorNote(conditionID: $0) } }
-            PlanNote(minor: plan.forMinor)
-        }
-    }
-
-    private var conditions: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            heading(tr("Dealing with anything?"), tr("Pick what a clinician has told you, or what you're treating now. You'll get a plan for each. Skip this if none fit."))
-            ForEach(ConditionInfo.Group.allCases) { group in
-                Text(group.title).font(.app(.headline))
-                FlowLayout {
-                    ForEach(ConditionLibrary.all.filter { $0.group == group && isShown($0) }) { info in
-                        Chip(title: info.name, selected: picked.contains(info.id)) {
-                            if picked.contains(info.id) { picked.remove(info.id) } else { picked.insert(info.id) }
-                        }
-                    }
-                    if group == .anorectal && !showAllConditions {
-                        Chip(title: tr("Show all"), selected: false) { showAllConditions = true }
-                    }
-                }
-            }
-            Text(tr("Start dates are set to today. You can change them, and add other conditions, in Care.")).font(.app(.footnote)).foregroundStyle(.muted)
-        }
-    }
-
     private var medicines: some View {
-        let suggested = Set(orderedPicks.flatMap(MedicationLibrary.common(for:)))
-        return VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 20) {
             heading(tr("Using any medicine?"), tr("Include creams, ointments, antiseptics like Betadine, tablets and supplements. Skip this if you use none."))
-            if !suggested.isEmpty { medicineGroup(tr("Often used for what you picked")) { suggested.contains($0.id) } }
-            medicineGroup(tr("Creams and antiseptics")) { MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
-            medicineGroup(tr("Medicines you take")) { !MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
+            medicineGroup(tr("Creams and antiseptics")) { MedicationLibrary.topical.contains($0.id) }
+            medicineGroup(tr("Medicines you take")) { !MedicationLibrary.topical.contains($0.id) }
             Text(tr("Something else")).font(.app(.headline))
             Card {
                 HStack(spacing: 10) {

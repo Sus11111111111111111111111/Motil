@@ -213,6 +213,7 @@ struct WaterLog: Codable, Identifiable, Equatable {
 
 // MARK: - Care
 
+/// Saved by versions up to build 8. The app no longer adds, shows or uses these. They stay readable so older data still loads.
 struct UserCondition: Codable, Identifiable, Equatable {
     var id = UUID()
     /// Key into `ConditionLibrary`, or "other".
@@ -223,8 +224,6 @@ struct UserCondition: Codable, Identifiable, Equatable {
     /// A date given by the person's own clinician. Always wins over the app's range.
     var clinicianDate: Date?
     var resolvedDate: Date?
-
-    var isActive: Bool { resolvedDate == nil }
 }
 
 struct ClockTime: Codable, Equatable, Hashable, Comparable {
@@ -258,6 +257,7 @@ struct DoseLog: Codable, Identifiable, Equatable {
     var slot: String?
 }
 
+/// Saved by versions up to build 8, like `UserCondition`.
 struct PlanTick: Codable, Equatable, Hashable {
     /// "yyyy-MM-dd"
     var day: String
@@ -388,9 +388,5 @@ extension AppData {
             .contains { calendar.isDate($0, inSameDayAs: day) }
     }
 
-    var activeConditions: [UserCondition] { conditions.filter(\.isActive) }
     var activeMedications: [UserMedication] { medications.filter(\.isActive) }
-    func hasCondition(_ ids: String...) -> Bool {
-        activeConditions.contains { ids.contains($0.conditionID) }
-    }
 }

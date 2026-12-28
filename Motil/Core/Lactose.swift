@@ -21,7 +21,6 @@ enum Lactose {
         summary: "At this age it is usually temporary. A stomach bug can use up lactase for a while, so milk brings watery, sour-smelling stool, gas and a sore bottom.",
         course: .heals(14...56),
         courseNote: "It usually settles within about 8 weeks, as the lining of the gut heals. The lasting, inherited kind usually doesn't show until after the toddler years.",
-        startLabel: "When did the diarrhea start?",
         tasks: ["baby-feeds", "baby-count", "baby-barrier", "baby-gentle"],
         seeDoctor: ["Fewer wet diapers, a dry mouth or no tears", "Blood or mucus in the stool, eczema or repeated vomiting", "Losing weight or not gaining", "Still there after 8 weeks, or back as soon as milk returns"],
         sources: ["lactosesecondary", "lactosechildren", "lactosenewborn"],

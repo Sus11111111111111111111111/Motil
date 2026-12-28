@@ -7,7 +7,6 @@ struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var addingFood = false
     @State private var days = 30
-    var openCare: () -> Void
 
     var body: some View {
         Page(fills: true) {
@@ -32,8 +31,8 @@ struct TodayView: View {
         }
         TilePair { intakeTiles }
         streakRow
-        PlanCard(open: openCare)
-        recovery
+        CheerCard()
+        comfort
         week
         makeup
         TipCard(tip: Tips.today(store.data))
@@ -56,11 +55,11 @@ struct TodayView: View {
             }
             VStack(alignment: .leading, spacing: 16) {
                 VisitsPanel(days: $days)
-                recovery
+                comfort
             }
         }
         TwoColumns(split: 0.6) {
-            PlanCard(open: openCare)
+            CheerCard()
         } trailing: {
             TipCard(tip: Tips.today(store.data))
         }
@@ -81,8 +80,8 @@ struct TodayView: View {
             VisitsPanel(days: $days)
             makeup
         } trailing: {
-            recovery
-            PlanCard(open: openCare)
+            comfort
+            CheerCard()
             TipCard(tip: Tips.today(store.data))
         }
     }
@@ -162,12 +161,11 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private var recovery: some View {
-        if let condition = store.data.activeConditions.first {
-            NavigationLink { ConditionView(conditionID: condition.id) } label: {
-                RecoveryStrip(condition: condition, link: tr("Details"))
-            }
-            .buttonStyle(.plain)
+    /// Needs a few visits before a line means anything.
+    @ViewBuilder private var comfort: some View {
+        let logs = Array(store.data.stools.filter { $0.date <= Date() }.sorted { $0.date < $1.date }.suffix(14))
+        if logs.count >= 3 {
+            NavigationLink { HistoryView() } label: { ComfortStrip(logs: logs, trend: Comfort.trend(store.data)) }.buttonStyle(.plain)
         }
     }
 
@@ -253,34 +251,25 @@ struct ForecastReadout: View {
     }
 }
 
-/// Encouragement plus the next steps of today's plan, ready to tick.
-struct PlanCard: View {
+/// A few honest words, and the days something was logged.
+struct CheerCard: View {
     @Environment(AppStore.self) private var store
-    var open: () -> Void
 
     var body: some View {
-        let steps = store.plan.steps
-        let left = steps.filter { !store.isTicked($0) }
         let cheer = Cheer.today(store.data)
         Card {
             VStack(alignment: .leading, spacing: 16) {
-                PanelTitle(text: tr("Your plan today"), note: tr("\(steps.count - left.count) of \(steps.count)"))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(cheer.title).font(.app(.title3))
                     Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
                 }
                 WeekDots(days: Cheer.activeDays(store.data))
-                ForEach(left.prefix(2)) { step in
-                    Button { store.toggleTask(step) } label: { TaskRow(task: step, done: false) }.buttonStyle(.plain)
-                }
-                Button(left.isEmpty ? tr("All done. See the plan") : tr("See the whole plan"), action: open).buttonStyle(QuietButtonStyle())
             }
         }
-        .sensoryFeedback(.success, trigger: left.count)
     }
 }
 
-/// The last seven days, filled where at least one step was done.
+/// The last seven days, filled where something was logged.
 struct WeekDots: View {
     var days: [Bool]
 
@@ -300,10 +289,9 @@ struct WeekDots: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("Plan steps done on \(days.filter { $0 }.count) of the last 7 days"))
+        .accessibilityLabel(tr("You logged something on \(days.filter { $0 }.count) of the last 7 days"))
     }
 }
-
 struct TipCard: View {
     var tip: Tip
     var body: some View {
@@ -320,43 +308,20 @@ struct TipCard: View {
     }
 }
 
-/// The dark strip for a condition: pain and effort over the last visits, with the hardest one under the lens.
-struct RecoveryStrip: View {
-    @Environment(AppStore.self) private var store
-    var condition: UserCondition
-    var link = ""
+/// The dark strip: pain and effort over the last visits, with the hardest one under the lens.
+struct ComfortStrip: View {
+    var logs: [StoolLog]
+    var trend: Comfort.Trend
 
     var body: some View {
-        let status = RecoveryEngine.status(condition, data: store.data)
-        let logs = Array(store.data.stools.filter { $0.date <= Date() }.sorted { $0.date < $1.date }.suffix(14))
         let hardest = logs.indices.max { load(logs[$0]) < load(logs[$1]) }
-        StripCard(title: condition.displayName, tag: tr("Day \(Day.between(condition.startDate, Date()) + 1)"), footer: footer(status), link: link) {
+        StripCard(title: tr("How it felt"), tag: tr("\(logs.count) visits"), footer: tr("Last 7 days: \(trend.title)"), link: tr("All logs")) {
             TraceStrip(topName: tr("Pain"), bottomName: tr("Effort"), top: logs.map { Double($0.pain) / 10 }, bottom: logs.map { Double($0.effort) / 10 },
                        focus: hardest.flatMap { load(logs[$0]) > 0 ? $0 : nil })
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("\(condition.displayName), day \(Day.between(condition.startDate, Date()) + 1). \(footer(status)). Last 7 days: \(status.trend.title)."))
+        .accessibilityLabel(tr("Pain and effort over \(logs.count) visits. Last 7 days: \(trend.title)."))
     }
 
     private func load(_ log: StoolLog) -> Int { log.pain + log.effort }
-
-    private func footer(_ status: RecoveryStatus) -> String {
-        if let stage = RecoveryEngine.stageTitle(condition, status: status) { return "\(status.headline) · \(stage)" }
-        return status.headline
-    }
-}
-
-extension RecoveryStatus {
-    var headline: String {
-        switch kind {
-        case .window(_, _, _, let left):
-            if left.upperBound == 0 { return tr("Expected to settle about now") }
-            if left.lowerBound == left.upperBound { return left.lowerBound == 1 ? tr("1 day to go") : tr("\(left.lowerBound) days to go") }
-            if left.lowerBound == 0 { return left.upperBound == 1 ? tr("Up to 1 more day") : tr("Up to \(left.upperBound) more days") }
-            return tr("\(left.lowerBound) to \(left.upperBound) days to go")
-        case .overdue: return tr("Taking longer than usual")
-        case .calm(let days, _): return days == 1 ? tr("1 calm day") : tr("\(days) calm days")
-        case .none: return tr("Tracking with you")
-        }
-    }
 }

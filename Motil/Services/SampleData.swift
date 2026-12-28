@@ -41,15 +41,11 @@ enum SampleData {
         // The last meal is far enough along to show nutrients on their way.
         d.foods.removeAll { $0.date > now.addingTimeInterval(-5 * 3600) }
         for food in ["avocado", "wholebread", "yogurt"] { d.foods.append(FoodLog(date: now.addingTimeInterval(-5 * 3600), foodID: food)) }
-        d.conditions = [UserCondition(conditionID: "fissure-acute", startDate: at(20, 9))]
         let med = UserMedication(medicationID: "psyllium", name: "Psyllium", instructions: "1 packet in a full glass of water",
                                  times: [ClockTime(hour: 8, minute: 0), ClockTime(hour: 19, minute: 0)], startDate: at(20, 7))
         d.medications = [med]
         for day in 0..<20 { d.doses.append(DoseLog(date: at(day, 8, 5), medicationID: med.id, slot: "08:00")) }
         d.doses.removeAll { $0.date > now }
-        for day in [0, 1, 2, 4, 5, 6] {
-            for task in ["fiber", "water", "sitz"] { d.planTicks.append(PlanTick(day: Day.key(Day.adding(-day, to: now)), taskID: task)) }
-        }
         if UserDefaults.standard.bool(forKey: "baby") { addBaby(to: &d, now: now) }
         return d
     }
@@ -57,7 +53,6 @@ enum SampleData {
     private static func addBaby(to d: inout AppData, now: Date) {
         d.baby = Baby(name: "Noor", birthDate: Day.adding(-130, to: now), milk: .both)
         d.babyMode = true
-        d.babyCare = [UserCondition(conditionID: "baby-lactose-infant", startDate: Day.adding(-6, to: now)), UserCondition(conditionID: "baby-rash", startDate: Day.adding(-1, to: now))]
         let kinds: [BabyStool] = [.loose, .soft, .loose, .watery, .soft, .pellets], colors: [BabyColor] = [.mustard, .tan, .mustard, .green, .brown]
         for hours in stride(from: 1, to: 24 * 25, by: 4) {
             let date = now.addingTimeInterval(-Double(hours) * 3600)

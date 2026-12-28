@@ -40,7 +40,9 @@ English and Arabic, right to left. Sentences are written in English in the code 
 
 For children of 2 and under: diapers, feeds, care by age and warning signs. It has its own logs, and follows one child at a time.
 
-Your own conditions and the baby's are two separate lists. Switching one on never changes the other.
+## What the app doesn't do
+
+Motil records, compares and informs. It doesn't say what someone has, keeps no list of their conditions, and sets no treatment plan. The condition guides are general reading, the same for everyone of that age. Conditions and plan steps saved by build 8 and earlier still load, but nothing uses them.
 
 ## Where the food is
 
@@ -52,4 +54,4 @@ Icons are from Lucide. Arabic text is set in IBM Plex Sans Arabic. Their license
 
 ## Medical content
 
-Conditions, medicines, tips and alert rules are in `Motil/Core`, each with a link in `Sources.swift`. The weekly score, strain estimate, food effects and setback rule are this app's own formulas and haven't been clinically tested. The app says so on its Sources screen. Have a clinician review the content before giving the app to other people.
+Conditions, medicines, tips and alert rules are in `Motil/Core`, each with a link in `Sources.swift`. The weekly score, strain estimate and food effects are this app's own formulas and haven't been clinically tested. The app says so on its Sources screen. Have a clinician review the content before giving the app to other people.

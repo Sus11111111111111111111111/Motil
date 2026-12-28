@@ -64,7 +64,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     // MARK: Daily reminders
 
     private var nudges: [String] { [
-        tr("Small steps add up. A minute is enough."), tr("How is your plan going today?"), tr("A quick check-in keeps your picture complete."),
+        tr("Small steps add up. A minute is enough."), tr("How was today?"), tr("A quick check-in keeps your picture complete."),
         tr("You've got this. One small step tonight."), tr("Missed a day? Today is a fine day to restart."),
     ] }
 

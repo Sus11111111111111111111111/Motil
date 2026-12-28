@@ -1,5 +1,6 @@
 import Foundation
 
+/// One everyday habit that often helps, as plain information.
 struct CareTask: Identifiable, Equatable {
     var id: String
     var title: String
@@ -17,9 +18,9 @@ struct ConditionInfo: Identifiable, Hashable {
     }
 
     enum Course: Hashable {
-        /// Expected to settle. Range in days from the start date.
+        /// Usually settles. Range in days.
         case heals(ClosedRange<Int>)
-        /// Long-term. The app tracks calm stretches instead of an end date.
+        /// Long-term, with no end date.
         case ongoing
         /// No general estimate is appropriate.
         case clinicianLed
@@ -31,14 +32,41 @@ struct ConditionInfo: Identifiable, Hashable {
     var summary: String
     var course: Course
     var courseNote: String
-    var startLabel: String = "When did it start?"
-    /// True when hard stool and straining can reopen or irritate it.
-    var strainSensitive = false
     var tasks: [String]
     var seeDoctor: [String]
     var sources: [String]
-    /// What helps, when a condition needs more than daily steps.
+    /// What helps, beyond the everyday care in `tasks`.
     var tips: [String] = []
+
+    /// How long it tends to last, in one line.
+    var outlook: String {
+        switch course {
+        case .heals(let range): return tr("Usually settles in \(Self.span(range))")
+        case .ongoing: return tr("Usually long-term")
+        case .clinicianLed: return tr("A clinician guides this one")
+        }
+    }
+
+    static func span(_ days: ClosedRange<Int>) -> String {
+        func count(_ size: Int) -> (low: Int, high: Int) {
+            let low = max(1, Int((Double(days.lowerBound) / Double(size)).rounded()))
+            return (low, max(low, Int((Double(days.upperBound) / Double(size)).rounded())))
+        }
+        // The higher number decides the plural, so the lower one goes in as plain text.
+        if days.upperBound <= 14 {
+            let (low, high) = count(1)
+            if low < high { return tr("\(String(low)) to \(high) days") }
+            return low == 1 ? tr("about 1 day") : tr("about \(low) days")
+        }
+        if days.upperBound < 112 {
+            let (low, high) = count(7)
+            if low < high { return tr("\(String(low)) to \(high) weeks") }
+            return low == 1 ? tr("about 1 week") : tr("about \(low) weeks")
+        }
+        let (low, high) = count(30)
+        if low < high { return tr("\(String(low)) to \(high) months") }
+        return low == 1 ? tr("about 1 month") : tr("about \(low) months")
+    }
 }
 
 enum CareTasks {
@@ -81,11 +109,6 @@ enum CareTasks {
 enum ConditionLibrary {
     private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
     static var byID: [String: ConditionInfo] { index.value }
-    static func info(for condition: UserCondition, minor: Bool = false) -> ConditionInfo {
-        let id = condition.conditionID
-        return (minor ? forMinors.value[id] : nil) ?? byID[id] ?? other
-    }
-
     /// The list for a person's age. Some conditions behave differently before 18.
     static func all(minor: Bool) -> [ConditionInfo] { minor ? all.map { forMinors.value[$0.id] ?? $0 } : all }
 
@@ -99,16 +122,12 @@ enum ConditionLibrary {
     static var all: [ConditionInfo] { shown.value }
     private static let english: [ConditionInfo] = core + AnorectalConditions.all
 
-    /// Shown first during setup. The full list is one tap away.
-    static let common: Set<String> = ["hemorrhoids", "fissure-acute", "fissure-chronic", "abscess", "fistula", "fistulotomy", "itch"]
-
     private static let core: [ConditionInfo] = [
         ConditionInfo(
             id: "hemorrhoids", name: "Hemorrhoids", group: .anorectal,
             summary: "Swollen veins in or around the anus. Straining, long toilet sitting and constipation make them worse.",
             course: .heals(3...14),
             courseNote: "Most flare-ups ease within days to a week of home care. A hard, clotted lump can take longer than a week.",
-            strainSensitive: true,
             tasks: ["sitz", "fiber", "water", "short", "nophone"],
             seeDoctor: ["No better after 1 week of home treatment", "Any new, heavy or repeated bleeding", "Severe pain, or a hard and very tender lump", "A change in your usual bowel habit"],
             sources: ["hem", "hemtime", "phone"]),
@@ -117,7 +136,6 @@ enum ConditionLibrary {
             summary: "A small tear in the lining of the anus, often from hard stool. It can cause sharp pain during and after a movement.",
             course: .heals(14...56),
             courseNote: "Many heal within a few weeks when stool stays soft. About half of new fissures heal with fiber and warm baths alone. Past 8 weeks it is considered chronic and usually needs prescription treatment.",
-            strainSensitive: true,
             tasks: ["sitz", "fiber", "water", "short", "footstool"],
             seeDoctor: ["Not improving after a few weeks", "Pain too strong to have a movement", "Fever, pus or a swelling", "Bleeding that is heavy or keeps returning"],
             sources: ["fissure", "fissurecc", "fissureguide"]),
@@ -126,7 +144,6 @@ enum ConditionLibrary {
             summary: "A fissure that hasn't healed on its own. Prescription ointments relax the muscle so blood can reach the tear.",
             course: .heals(42...84),
             courseNote: "Treatment typically takes another 6 to 12 weeks. Ointments heal roughly half of chronic fissures. If they don't work, procedures have high success rates.",
-            startLabel: "When did this treatment start?", strainSensitive: true,
             tasks: ["medicine", "sitz", "fiber", "water", "short"],
             seeDoctor: ["No progress by the end of your ointment course", "Severe headaches or dizziness with nitroglycerin", "Fever, pus or a swelling"],
             sources: ["fissurecc", "fissureguide", "rectiv"]),
@@ -135,7 +152,6 @@ enum ConditionLibrary {
             summary: "A small band cuts off the hemorrhoid's blood supply so it shrinks and falls away.",
             course: .heals(7...21),
             courseNote: "The hemorrhoid usually falls off in about a week. Avoid heavy lifting for 2 to 3 weeks. More than one session may be needed.",
-            startLabel: "When was the procedure?", strainSensitive: true,
             tasks: ["fiber", "water", "sitz", "short"],
             seeDoctor: ["Fever, worsening pain or trouble urinating: get urgent care", "Heavy bleeding", "Pain that isn't controlled"],
             sources: ["band"]),
@@ -144,7 +160,6 @@ enum ConditionLibrary {
             summary: "Recovery after surgical removal of hemorrhoids.",
             course: .heals(14...56),
             courseNote: "Recovery ranges from 2 to 8 weeks, and 2 to 4 weeks is average. Follow your surgeon's instructions over anything here.",
-            startLabel: "When was the surgery?", strainSensitive: true,
             tasks: ["medicine", "sitz", "fiber", "water", "short"],
             seeDoctor: ["Heavy bleeding or clots", "Fever or worsening pain", "Unable to urinate or have a movement"],
             sources: ["hemop"]),
@@ -153,7 +168,6 @@ enum ConditionLibrary {
             summary: "An infected pocket near the anus. It usually has to be drained by a clinician.",
             course: .heals(21...56),
             courseNote: "Healing takes about 3 to 8 weeks after drainage. If it hasn't been drained yet, see a doctor today: it won't clear with home care.",
-            startLabel: "When was it drained?", strainSensitive: true,
             tasks: ["medicine", "sitz", "fiber", "water", "gentle"],
             seeDoctor: ["Fever, spreading redness or growing pain: get urgent care", "Not drained yet", "Drainage that continues or returns, which can mean a fistula"],
             sources: ["abscess"]),
@@ -161,8 +175,7 @@ enum ConditionLibrary {
             id: "fistula", name: "Anal fistula, not repaired yet", group: .anorectal,
             summary: "A small tunnel between the anal canal and the skin, often after an abscess.",
             course: .clinicianLed,
-            courseNote: "Surgery is generally needed to cure a fistula. After a fistulotomy, healing takes several weeks to several months depending on its size. Add the date your surgeon gave you.",
-            strainSensitive: true,
+            courseNote: "Surgery is generally needed to cure a fistula. After a fistulotomy, healing takes several weeks to several months depending on its size.",
             tasks: ["medicine", "sitz", "fiber", "gentle"],
             seeDoctor: ["Fever, new swelling or worsening pain", "Loss of bowel control", "New drainage after it seemed healed"],
             sources: ["fistula"]),
@@ -187,7 +200,6 @@ enum ConditionLibrary {
             summary: "Hard, infrequent or difficult stools.",
             course: .heals(3...28),
             courseNote: "More fiber can help within a few days but can take up to 4 weeks. If it has lasted months, a doctor can look for a cause.",
-            strainSensitive: true,
             tasks: ["fiber", "water", "move", "aftermeal", "footstool"],
             seeDoctor: ["Bleeding, weight loss without trying, or constant belly pain", "Vomiting, fever or not passing gas: get urgent care", "No improvement with home treatment"],
             sources: ["constipation", "constipationnhs", "fiber"]),
@@ -251,8 +263,8 @@ enum ConditionLibrary {
             sources: ["diverticular"]),
         ConditionInfo(
             id: "cancer", name: "Bowel cancer, in treatment", group: .bowel,
-            summary: "Motil can keep a clear record for your care team. It doesn't replace their plan.",
-            course: .clinicianLed, courseNote: "Every plan is different, so the app gives no estimate. Bring your exported log to appointments.",
+            summary: "Cancer in the colon or rectum, while it is being treated.",
+            course: .clinicianLed, courseNote: "How long it takes depends on the treatment. Your care team knows best, and your exported logs can help them.",
             tasks: ["medicine", "triggers", "rest"],
             seeDoctor: ["Fever during chemotherapy: call your team right away", "Bleeding, vomiting or no gas or stool", "Any symptom your team told you to report"],
             sources: ["diarrhea", "constipation"]),
@@ -276,7 +288,6 @@ enum ConditionLibrary {
             summary: "A sore in the lining, usually from H. pylori infection or NSAID painkillers.",
             course: .heals(28...56),
             courseNote: "Many heal within 4 to 6 weeks of treatment, and courses run up to 8 weeks. Finish the whole course, even if you feel better.",
-            startLabel: "When did treatment start?",
             tasks: ["medicine", "nonsaid", "triggers"],
             seeDoctor: ["Black or bloody stool, vomiting blood, or sudden severe pain: call emergency services", "Symptoms after finishing treatment"],
             sources: ["ulcer"]),
@@ -287,19 +298,8 @@ enum ConditionLibrary {
         item.name = tr(key: item.name)
         item.summary = tr(key: item.summary)
         item.courseNote = tr(key: item.courseNote)
-        item.startLabel = tr(key: item.startLabel)
         item.seeDoctor = item.seeDoctor.map { tr(key: $0) }
         item.tips = item.tips.map { tr(key: $0) }
         return item
     }
-
-    private static let shownOther = PerLanguage { translated(englishOther) }
-    static var other: ConditionInfo { shownOther.value }
-    private static let englishOther = ConditionInfo(
-        id: "other", name: "Something else", group: .bowel,
-        summary: "A condition that isn't on the list. You can still track symptoms, medicine and calm days.",
-        course: .clinicianLed, courseNote: "The app has no recovery range for this. If your clinician gave you a date, add it and the app will track towards it.",
-        tasks: ["medicine", "triggers", "water"],
-        seeDoctor: ["Bleeding, fever, severe pain or weight loss", "Symptoms that are new or getting worse"],
-        sources: ["diarrhea", "constipation"])
 }

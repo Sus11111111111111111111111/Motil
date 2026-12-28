@@ -7,7 +7,6 @@ struct BabyTodayView: View {
     @State private var diaper: DiaperLog?
     @State private var feed: FeedLog?
     var baby: Baby
-    var openCare: () -> Void
 
     var body: some View {
         let today = BabyDay.on(Date(), store.data)
@@ -22,19 +21,17 @@ struct BabyTodayView: View {
                 wetDial(today)
                 TilePair { feedTiles(today) }
                 streak
-                BabyPlanCard(baby: baby, open: openCare)
                 StageCard(baby: baby)
             } else {
                 TwoColumns {
                     hero
                     orbs.frame(maxWidth: .infinity).padding(.vertical, 6)
                     BottleCard()
-                    wetDial(today)
-                    TilePair { feedTiles(today) }
                     stoolTile
                     streak
                 } trailing: {
-                    BabyPlanCard(baby: baby, open: openCare)
+                    wetDial(today)
+                    TilePair { feedTiles(today) }
                     StageCard(baby: baby)
                 }
             }
@@ -211,27 +208,6 @@ struct BottleCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct BabyPlanCard: View {
-    @Environment(AppStore.self) private var store
-    var baby: Baby
-    var open: (() -> Void)?
-
-    var body: some View {
-        let steps = BabyTasks.plan(baby, store.data.babyCare.filter(\.isActive))
-        let done = steps.filter { store.isTicked($0) }.count
-        Card {
-            VStack(alignment: .leading, spacing: 16) {
-                PanelTitle(text: tr("Today's care"), note: tr("\(done) of \(steps.count)"))
-                ForEach(steps) { step in
-                    Button { store.toggleTask(step) } label: { TaskRow(task: step, done: store.isTicked(step)) }.buttonStyle(.plain)
-                }
-                if let open { Button(tr("Open Care"), action: open).buttonStyle(QuietButtonStyle()) }
-            }
-        }
-        .sensoryFeedback(.success, trigger: done)
     }
 }
 

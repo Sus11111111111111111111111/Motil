@@ -120,7 +120,6 @@ final class SyncTests: XCTestCase {
         var phone = Device(data: filled()), pad = Device(data: filled())
         phone.sync(cloud); pad.sync(cloud); phone.sync(cloud)
         for data in [phone.data, pad.data] {
-            XCTAssertEqual(data.conditions.count, 1)
             XCTAssertEqual(data.medications.count, 1)
             XCTAssertEqual(data.stools.count, 2)
             XCTAssertEqual(data.doses.count, 2)

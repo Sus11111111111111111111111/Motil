@@ -18,10 +18,9 @@ final class CoreTests: XCTestCase {
     // MARK: Library integrity
 
     func testEveryReferenceResolves() {
-        for c in ConditionLibrary.all + [ConditionLibrary.other] {
+        for c in ConditionLibrary.all {
             for t in c.tasks { XCTAssertNotNil(CareTasks.byID[t], "\(c.id): \(t)") }
             for s in c.sources { XCTAssertNotNil(Sources.byID[s], "\(c.id): \(s)") }
-            for m in MedicationLibrary.common(for: c.id) { XCTAssertNotNil(MedicationLibrary.byID[m], "\(c.id): \(m)") }
             XCTAssertFalse(c.seeDoctor.isEmpty)
         }
         for m in MedicationLibrary.all { for s in m.sources { XCTAssertNotNil(Sources.byID[s], "\(m.id): \(s)") } }
@@ -30,29 +29,8 @@ final class CoreTests: XCTestCase {
         for r in Residue.allCases { XCTAssertTrue(FoodLibrary.all.contains { $0.residue == r }, r.rawValue) }
     }
 
-    func testConditionIDsAreUniqueAndEveryAnalConditionHasStages() {
+    func testConditionIDsAreUnique() {
         XCTAssertEqual(Set(ConditionLibrary.all.map(\.id)).count, ConditionLibrary.all.count)
-        XCTAssertTrue(ConditionLibrary.common.allSatisfy { ConditionLibrary.byID[$0] != nil })
-        for id in RecoveryStages.byID.keys { XCTAssertNotNil(ConditionLibrary.byID[id], id) }
-        for c in ConditionLibrary.all where c.group == .anorectal {
-            let stages = RecoveryStages.stages(for: c.id)
-            XCTAssertGreaterThanOrEqual(stages.count, 3, c.id)
-            XCTAssertEqual(Set(stages.map(\.id)).count, stages.count, c.id)
-            let days = stages.compactMap(\.fromDay)
-            // Timed stages only where there is a sourced range, and they stay inside it.
-            if case .heals(let range) = c.course {
-                XCTAssertEqual(days.count, stages.count, c.id)
-                XCTAssertEqual(days, days.sorted(), c.id); XCTAssertEqual(days.first, 0, c.id)
-                XCTAssertLessThanOrEqual(days.last!, range.upperBound, c.id)
-            } else { XCTAssertTrue(days.isEmpty, c.id) }
-        }
-    }
-
-    func testStageFollowsTimeAndSetbacksHoldItBack() {
-        let c = UserCondition(conditionID: "fistulotomy", startDate: hoursAgo(24 * 22))
-        XCTAssertEqual(RecoveryStages.currentIndex(c, setbacks: 0, now: now, calendar: cal), 2)
-        XCTAssertEqual(RecoveryStages.currentIndex(c, setbacks: 3, now: now, calendar: cal), 1)
-        XCTAssertNil(RecoveryStages.currentIndex(UserCondition(conditionID: "seton", startDate: now), setbacks: 0, now: now, calendar: cal))
     }
 
     func testMedicineLibraryCoversCreamsAndAntiseptics() {
@@ -117,13 +95,6 @@ final class CoreTests: XCTestCase {
         let a = Forecaster.forecast(loose, now: now, calendar: cal).expected
         let b = Forecaster.forecast(firm, now: now, calendar: cal).expected
         XCTAssertLessThan(b, 4); XCTAssertGreaterThan(a, b)
-    }
-
-    func testLactoseOnlyMattersWithIntolerance() {
-        var d = AppData(); d.foods = [FoodLog(date: hoursAgo(6), foodID: "milk")]
-        let before = Forecaster.forecast(d, now: now, calendar: cal).expected
-        d.conditions = [UserCondition(conditionID: "lactose", startDate: hoursAgo(999))]
-        XCTAssertGreaterThan(Forecaster.forecast(d, now: now, calendar: cal).expected, before + 0.5)
     }
 
     func testForecastStaysInScale() {
@@ -244,39 +215,18 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Streak.compute(d, now: end, calendar: cal).current, 5)
     }
 
-    // MARK: Recovery
+    // MARK: Comfort
 
-    func testHealingWindowAndSetbacks() {
+    func testComfortComparesTwoWeeks() {
         var d = AppData()
-        let c = UserCondition(conditionID: "hemorrhoids", startDate: hoursAgo(24 * 5))
-        guard case .window(_, _, _, let left) = RecoveryEngine.status(c, data: d, now: now, calendar: cal).kind else { return XCTFail() }
-        XCTAssertEqual(left, 0...9)
-        d.stools = [stool(24, .hardLumps), stool(48, .lumpy)]
-        let s = RecoveryEngine.status(c, data: d, now: now, calendar: cal)
-        guard case .window(_, _, _, let later) = s.kind else { return XCTFail() }
-        XCTAssertEqual(later, 0...11); XCTAssertEqual(s.setbacks, 2)
-    }
-
-    func testOverdueAndClinicianDateWins() {
-        var c = UserCondition(conditionID: "hemorrhoids", startDate: hoursAgo(24 * 40))
-        guard case .overdue = RecoveryEngine.status(c, data: AppData(), now: now, calendar: cal).kind else { return XCTFail() }
-        c.clinicianDate = now.addingTimeInterval(10 * 86400)
-        let s = RecoveryEngine.status(c, data: AppData(), now: now, calendar: cal)
-        guard case .window(_, _, _, let left) = s.kind else { return XCTFail() }
-        XCTAssertEqual(left, 10...10); XCTAssertTrue(s.fromClinician)
-    }
-
-    func testChronicConditionsNeverGetAnEndDate() {
-        for id in ["uc", "crohns", "celiac", "ibs-c", "ibs-d", "ibs-m", "cancer", "gerd"] {
-            let k = RecoveryEngine.status(UserCondition(conditionID: id, startDate: hoursAgo(9999)), data: AppData(), now: now, calendar: cal).kind
-            switch k { case .calm, .none: break; default: XCTFail(id) }
-        }
-    }
-
-    func testCalmDaysCountFromFirstLogNotDiagnosis() {
-        var d = AppData(); d.stools = [stool(24 * 6), stool(24 * 2, .liquid)]
-        let c = UserCondition(conditionID: "ibs-d", startDate: hoursAgo(24 * 900))
-        XCTAssertEqual(RecoveryEngine.status(c, data: d, now: now, calendar: cal).kind, .calm(days: 2, best: 4))
+        XCTAssertEqual(Comfort.trend(d, now: now), .unknown)
+        func week(_ start: Double, pain: Int) -> [StoolLog] { (0..<4).map { i in stool(start + Double(i) * 24) { $0.pain = pain } } }
+        d.stools = week(2, pain: 1) + week(24 * 8, pain: 6)
+        XCTAssertEqual(Comfort.trend(d, now: now), .easier)
+        d.stools = week(2, pain: 6) + week(24 * 8, pain: 1)
+        XCTAssertEqual(Comfort.trend(d, now: now), .harder)
+        d.stools = week(2, pain: 3) + week(24 * 8, pain: 3)
+        XCTAssertEqual(Comfort.trend(d, now: now), .same)
     }
 
     // MARK: Medicine
@@ -343,7 +293,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(p.map(\.name), ["Spicy dish"]); XCTAssertGreaterThan(p[0].difference, 1)
     }
 
-    // MARK: Ages, plan, motivation and Apple Health
+    // MARK: Ages, guides, motivation and Apple Health
 
     private func log(_ hoursAgo: Double, _ form: StoolForm, now: Date, edit: (inout StoolLog) -> Void = { _ in }) -> StoolLog {
         var log = StoolLog(date: now.addingTimeInterval(-hoursAgo * 3600), form: form)
@@ -376,18 +326,31 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(AlertEngine.alerts(d, now: now).first?.level, .advice)
     }
 
-    func testPlanCoversEveryConditionAndEveryStepHasAPlace() {
-        XCTAssertEqual(CarePlan.make(profile: Profile(), conditions: []).steps.map(\.id), CarePlan.basics)
-        for info in ConditionLibrary.all {
-            let plan = CarePlan.make(profile: Profile(), conditions: [UserCondition(conditionID: info.id, startDate: Date())])
-            XCTAssertEqual(plan.goals.count, 1)
-            XCTAssertFalse(plan.steps.isEmpty, info.id)
-            XCTAssertEqual(PlanMoment.allCases.flatMap { plan.steps(at: $0) }.count, plan.steps.count, info.id)
+    func testGuidesSayHowLongThingsTake() {
+        for info in ConditionLibrary.all { XCTAssertFalse(info.outlook.isEmpty, info.id) }
+        XCTAssertEqual(ConditionInfo.span(5...7), "5 to 7 days")
+        XCTAssertEqual(ConditionInfo.span(28...56), "4 to 8 weeks")
+    }
+
+    /// The app compares and informs. It never says what someone has, and never sets a plan.
+    func testNothingSoundsLikeADiagnosisOrAPlan() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let table = try String(contentsOf: root.appendingPathComponent("Motil/Text/Arabic.json"), encoding: .utf8)
+        for phrase in ["your plan", "my plan", "today's plan", "may be constipated", "your recovery", "days to go"] {
+            XCTAssertFalse(table.lowercased().contains(phrase), phrase)
         }
-        let both = CarePlan.make(profile: Profile(), conditions: ["fissure-acute", "constipation"].map { UserCondition(conditionID: $0, startDate: Date()) })
-        XCTAssertEqual(Set(both.steps.map(\.id)).count, both.steps.count)
-        XCTAssertEqual(CarePlan.span(5...7), "5 to 7 days")
-        XCTAssertEqual(CarePlan.span(28...56), "4 to 8 weeks")
+    }
+
+    /// Conditions saved by older versions still load and sync, and change nothing.
+    func testOldConditionsAreIgnored() throws {
+        let now = Date()
+        var d = AppData()
+        d.stools = [log(3, .smooth, now: now)]
+        d.foods = [FoodLog(date: now.addingTimeInterval(-7200), foodID: "milk")]
+        let before = Forecaster.forecast(d, now: now).expected
+        d.conditions = [UserCondition(conditionID: "lactose", startDate: now)]
+        XCTAssertEqual(Forecaster.forecast(d, now: now).expected, before)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d)).conditions.count, 1)
     }
 
     func testEncouragementNeverTalksOverAWarning() {
@@ -514,28 +477,24 @@ final class BabyTests: XCTestCase {
     }
 
     func testLactoseFollowsAge() {
-        let saved = UserCondition(conditionID: "baby-lactose-newborn", startDate: now)
-        XCTAssertEqual(BabyLibrary.info(for: saved, days: 10).id, "baby-lactose-newborn")
-        XCTAssertEqual(BabyLibrary.info(for: saved, days: 90).id, "baby-lactose-infant")
-        for days in [5, 90] { XCTAssertEqual(BabyLibrary.all(days: days).filter { $0.id.contains("lactose") }.count, 1) }
-        let own = UserCondition(conditionID: "lactose", startDate: now)
-        XCTAssertNotEqual(ConditionLibrary.info(for: own, minor: true).summary, ConditionLibrary.info(for: own).summary)
+        XCTAssertEqual(BabyLibrary.all(days: 10).filter { $0.id.contains("lactose") }.map(\.id), ["baby-lactose-newborn"])
+        XCTAssertEqual(BabyLibrary.all(days: 90).filter { $0.id.contains("lactose") }.map(\.id), ["baby-lactose-infant"])
+        XCTAssertNotEqual(ConditionLibrary.all(minor: true).first { $0.id == "lactose" }?.summary, ConditionLibrary.byID["lactose"]?.summary)
         XCTAssertEqual(ConditionLibrary.all(minor: true).count, ConditionLibrary.all.count)
     }
 
     func testBabyLibraryIsComplete() {
         XCTAssertEqual(Set(BabyLibrary.everything.map(\.id)).count, BabyLibrary.everything.count)
-        for info in BabyLibrary.everything + [ConditionLibrary.info(for: UserCondition(conditionID: "lactose", startDate: now), minor: true)] {
+        for info in BabyLibrary.everything + ConditionLibrary.all(minor: true) {
             for task in info.tasks { XCTAssertTrue(BabyTasks.byID[task] != nil || CareTasks.byID[task] != nil, "\(info.id): \(task)") }
             for source in info.sources { XCTAssertNotNil(Sources.byID[source], "\(info.id): \(source)") }
             XCTAssertFalse(info.seeDoctor.isEmpty)
         }
         for source in BabyStage.sources { XCTAssertNotNil(Sources.byID[source]) }
-        for stage in BabyStage.allCases { for id in BabyTasks.basics(stage) { XCTAssertNotNil(BabyTasks.byID[id], id) } }
         // Fruit isn't for a baby on milk alone.
-        let constipation = [UserCondition(conditionID: "baby-constipation", startDate: now)]
-        XCTAssertFalse(BabyTasks.plan(baby(days: 60), constipation, now: now).contains { $0.id == "baby-fruit" })
-        XCTAssertTrue(BabyTasks.plan(baby(days: 300), constipation, now: now).contains { $0.id == "baby-fruit" })
+        let habits = BabyLibrary.everything.first { $0.id == "baby-constipation" }?.tasks ?? []
+        XCTAssertFalse(BabyTasks.fitting(habits, months: 2).contains { $0.id == "baby-fruit" })
+        XCTAssertTrue(BabyTasks.fitting(habits, months: 9).contains { $0.id == "baby-fruit" })
     }
 
     func testBabySyncsAndOldDataLoads() throws {
@@ -554,7 +513,7 @@ final class BabyTests: XCTestCase {
         XCTAssertNoThrow(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json)))
     }
 
-    /// Turning a condition on for yourself never turns it on for the baby, and the other way around.
+    /// Two lists saved by older versions. Neither ever changes the other.
     func testYourConditionsAndTheBabysAreSeparate() {
         XCTAssertTrue(Set(ConditionLibrary.all.map(\.id)).isDisjoint(with: BabyLibrary.everything.map(\.id)))
         XCTAssertTrue(BabyLibrary.everything.allSatisfy { $0.id.hasPrefix("baby-") })
@@ -740,7 +699,7 @@ final class ArabicTests: XCTestCase {
     func testLibrariesAreTranslated() {
         var keys: [String] = []
         let conditions = ConditionLibrary.all + BabyLibrary.everything + ConditionLibrary.all(minor: true)
-        for condition in conditions { keys += [condition.name, condition.summary, condition.courseNote, condition.startLabel] + condition.seeDoctor + condition.tips }
+        for condition in conditions { keys += [condition.name, condition.summary, condition.courseNote] + condition.seeDoctor + condition.tips }
         for medicine in MedicationLibrary.all { keys += [medicine.name] + medicine.howTo + medicine.caution }
         for food in FoodLibrary.all { keys += [food.name] }
         for task in CareTasks.all { keys += [task.title, task.detail] }

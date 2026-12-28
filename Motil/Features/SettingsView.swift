@@ -155,7 +155,7 @@ struct SettingsView: View {
 
     private var accountNote: String {
         if case .problem(let text) = store.cloud.status { return text }
-        let about = tr("Your logs, medicines and plan are the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
+        let about = tr("Your logs and medicines are the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
         return store.cloud.usesPassword ? about : tr("Google looks after your email and password.") + " " + about
     }
 

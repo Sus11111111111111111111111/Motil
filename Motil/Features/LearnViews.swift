@@ -17,7 +17,6 @@ struct SourcesView: View {
             Card {
                 BulletList(items: [
                     tr("The weekly score, the strain estimate and the size of each food's effect are simple formulas made for this app. They haven't been clinically tested."),
-                    tr("The day added to a recovery window after a setback is a rule of thumb."),
                     tr("Heart rate can't show pain or pushing by itself. It only adds a hint."),
                 ], symbol: "sigma", tint: Theme.accent)
             }

@@ -152,14 +152,7 @@ final class AppStore {
     func deleteDiaper(_ id: UUID) { change { $0.diaperLogs.removeAll { $0.id == id } } }
     func deleteFeed(_ id: UUID) { change { $0.feedLogs.removeAll { $0.id == id } } }
 
-    func saveBabyCondition(_ condition: UserCondition) {
-        change { data in
-            if let i = data.babyCare.firstIndex(where: { $0.id == condition.id }) { data.babyCare[i] = condition } else { data.babyCare.append(condition) }
-        }
-    }
-    func deleteBabyCondition(_ id: UUID) { change { $0.babyCare.removeAll { $0.id == id } } }
-
-    /// Removes the baby with every diaper, feed and condition.
+    /// Removes the baby with every diaper and feed.
     func removeBaby() {
         change { data in
             data.baby = nil
@@ -245,14 +238,6 @@ final class AppStore {
 
     // MARK: Care
 
-    func save(_ condition: UserCondition) {
-        change { data in
-            if let i = data.conditions.firstIndex(where: { $0.id == condition.id }) { data.conditions[i] = condition } else { data.conditions.append(condition) }
-        }
-    }
-
-    func deleteCondition(_ id: UUID) { change { $0.conditions.removeAll { $0.id == id } } }
-
     func save(_ medication: UserMedication) {
         change { data in
             if let i = data.medications.firstIndex(where: { $0.id == medication.id }) { data.medications[i] = medication } else { data.medications.append(medication) }
@@ -283,15 +268,6 @@ final class AppStore {
         }
     }
 
-    func isTicked(_ task: CareTask) -> Bool { data.planTicks.contains(PlanTick(day: Day.key(Date()), taskID: task.id)) }
-
-    func toggleTask(_ task: CareTask) {
-        let tick = PlanTick(day: Day.key(Date()), taskID: task.id)
-        change { data in
-            if let i = data.planTicks.firstIndex(of: tick) { data.planTicks.remove(at: i) } else { data.planTicks.append(tick) }
-        }
-    }
-
     // MARK: Profile
 
     func updateProfile(_ edit: (inout Profile) -> Void) {
@@ -299,11 +275,10 @@ final class AppStore {
         Task { await notifications.refresh(data) }
     }
 
-    func finishOnboarding(profile: Profile, conditionIDs: [String], medications: [UserMedication]) {
+    func finishOnboarding(profile: Profile, medications: [UserMedication]) {
         change { data in
             data.profile = profile
             data.profile.onboarded = true
-            data.conditions = conditionIDs.map { UserCondition(conditionID: $0, startDate: Date()) }
             data.medications = medications
             data.babyMode = false
         }
@@ -334,8 +309,6 @@ final class AppStore {
     func forecast() -> StoolForecast { Forecaster.forecast(data) }
     var alerts: [HealthAlert] { AlertEngine.alerts(data) }
     var streak: Streak { Streak.compute(data) }
-
-    var plan: CarePlan { CarePlan.make(profile: data.profile, conditions: data.activeConditions) }
 
     /// Today's totals, including what other apps saved to Apple Health.
     func healthToday(_ metric: HealthMetric) -> Double {

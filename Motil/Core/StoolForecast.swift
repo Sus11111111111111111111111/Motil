@@ -66,7 +66,7 @@ enum Forecaster {
 
         // 1. Start from the person's own recent pattern.
         let recent = data.movements.filter { $0.date <= now }.suffix(10).map { Double($0.form.rawValue) }
-        let prior = priorForm(data)
+        let prior = 4.0
         let base: Double
         if let median = recent.median {
             let trust = min(1, Double(recent.count) / 5)
@@ -82,7 +82,7 @@ enum Forecaster {
             let hours = now.timeIntervalSince(entry.date) / 3600
             guard hours >= 0, hours <= 120 else { continue }
             let arriving = food.pull * arrival(hours, transit)
-            let quick = quickPull(food, hours: hours, data: data)
+            let quick = quickPull(food, hours: hours)
             let total = (arriving + quick) * min(3, entry.servings)
             if total != 0 { pulls[food.name, default: 0] += total }
         }
@@ -176,14 +176,8 @@ enum Forecaster {
         return Array(samples.suffix(7)).median
     }
 
-    private static func priorForm(_ data: AppData) -> Double {
-        if data.hasCondition("constipation", "ibs-c") { return 2.7 }
-        if data.hasCondition("ibs-d", "gastroenteritis") { return 5.5 }
-        return 4
-    }
-
     /// Things that act within hours rather than waiting a full transit.
-    private static func quickPull(_ food: Food, hours: Double, data: AppData) -> Double {
+    private static func quickPull(_ food: Food, hours: Double) -> Double {
         var pull = 0.0
         for trait in food.traits {
             switch trait {
@@ -192,9 +186,6 @@ enum Forecaster {
             case .spicy where hours <= 24: pull += 0.25
             case .fatty where hours <= 24: pull += 0.1
             case .sweetener where hours <= 24: pull += 0.6
-            case .lactose where hours <= 24 && data.hasCondition("lactose"): pull += 0.9
-            case .gluten where hours <= 72 && data.hasCondition("celiac"): pull += 0.6
-            case .fodmap where hours <= 36 && data.hasCondition("ibs-d", "ibs-m"): pull += 0.4
             default: break
             }
         }

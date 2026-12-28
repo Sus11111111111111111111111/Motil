@@ -6,26 +6,12 @@ enum BabyTasks {
     private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
     private static let shown = PerLanguage { english.map { CareTask(id: $0.id, title: tr(key: $0.title), detail: tr(key: $0.detail), symbol: $0.symbol) } }
 
-    /// Steps that only fit from a certain age, in months.
+    /// What only fits from a certain age, in months.
     private static let fromMonth = ["baby-fruit": 6, "baby-milk": 12, "baby-potty": 18]
 
-    static func basics(_ stage: BabyStage) -> [String] {
-        switch stage {
-        case .firstDays, .newborn: return ["baby-feeds", "baby-count", "baby-gentle"]
-        case .youngInfant: return ["baby-count", "baby-gentle", "baby-air"]
-        case .olderInfant: return ["baby-fruit", "baby-gentle", "baby-hands"]
-        case .toddler: return ["baby-fruit", "baby-milk", "baby-potty", "baby-hands"]
-        }
-    }
-
-    /// Today's steps: those for the child's conditions, or good habits for the age.
-    static func plan(_ baby: Baby, _ conditions: [UserCondition], now: Date = Date()) -> [CareTask] {
-        let days = baby.days(at: now), months = baby.months(at: now)
-        let wanted = conditions.flatMap { BabyLibrary.info(for: $0, days: days).tasks }
-        var seen = Set<String>()
-        return (wanted.isEmpty ? basics(baby.stage(at: now)) : wanted)
-            .filter { months >= fromMonth[$0] ?? 0 && seen.insert($0).inserted }
-            .compactMap { byID[$0] }
+    /// Everyday care for a condition, without anything the child is too young for.
+    static func fitting(_ ids: [String], months: Int) -> [CareTask] {
+        ids.filter { months >= fromMonth[$0] ?? 0 }.compactMap { byID[$0] }
     }
 
     private static let english: [CareTask] = [
@@ -62,15 +48,8 @@ enum BabyLibrary {
 
     /// What fits the child's age. Lactose intolerance is listed once, in the version for that age.
     static func all(days: Int) -> [ConditionInfo] {
-        everything.filter { $0.id != lactose[isNewborn(days) ? 1 : 0] && $0.id != "baby-other" }
+        everything.filter { $0.id != lactose[isNewborn(days) ? 1 : 0] }
     }
-
-    static func info(for condition: UserCondition, days: Int) -> ConditionInfo {
-        // Grows with the child.
-        let id = lactose.contains(condition.conditionID) ? lactose[isNewborn(days) ? 0 : 1] : condition.conditionID
-        return index.value[id] ?? other
-    }
-    static var other: ConditionInfo { index.value["baby-other"]! }
 
     /// Never at this age without a doctor.
     static var never: [String] {
@@ -109,7 +88,7 @@ enum BabyLibrary {
         c("fistula", "Anal fistula", .anorectal, "A small tunnel from inside the anus to the skin, usually after an abscess. It can leak a little for months.",
           .clinicianLed, "In healthy babies many fistulas close by themselves over months. Surgery is for those that don't, or that keep getting infected.", ["bath", "gentle", "air", "count"],
           ["A new painful lump or fever", "Still draining after your child's first birthday", "Starting after age 2, losing weight, or diarrhea with it"], ["babyfistula", "babyabscess"],
-          ["Ask about waiting before agreeing to surgery, if your baby is well.", "Your surgeon's plan comes first."]),
+          ["Ask about waiting before agreeing to surgery, if your baby is well.", "What your surgeon told you comes first."]),
         c("bump", "Soft skin bump by the anus", .anorectal, "A soft, pink fold in the midline, usually just in front of the anus and mostly in girls. Doctors call it infantile perianal pyramidal protrusion.",
           .heals(14...90), "It's harmless and usually shrinks by itself over weeks to months, faster once constipation is treated.", ["gentle", "legs", "fruit"],
           ["To confirm what it is the first time you see it", "Bleeding, growing or painful", "Dark red tissue that comes out of the anus"], ["ippp"],
@@ -256,8 +235,6 @@ enum BabyLibrary {
           ["Small bites and slow meals, with sips in between once your team allows it.", "Ask for a basic life support course, also for others who look after your child."]),
         Lactose.newborns,
         Lactose.infants,
-        c("other", "Something else", .bowel, "Anything your child's doctor is treating that isn't listed.", .clinicianLed, "Follow the plan from your child's doctor.", ["count", "gentle"],
-          ["Anything new, severe or worrying", "Fever, vomiting, blood or fewer wet diapers"], ["babywarning"], []),
     ]
 
     private static func c(_ id: String, _ name: String, _ group: ConditionInfo.Group, _ summary: String, _ course: ConditionInfo.Course, _ note: String,

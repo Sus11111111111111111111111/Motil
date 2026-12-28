@@ -21,11 +21,12 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "screen") {
-        case "medicines", "welcome", "about", "plan", "babypage": OnboardingView()
+        case "medicines", "welcome", "about", "babypage": OnboardingView()
         case "settings": SettingsView()
         case "addfood": AddFoodView()
         case "newfood": CreateFoodView(name: tr("Lentil soup"))
-        case "addcondition": AddConditionView()
+        case "guides": NavigationStack { GuideListView(list: ConditionLibrary.all, group: .anorectal) }
+        case "guide": NavigationStack { GuideView(info: ConditionLibrary.byID["fissure-acute"]!) }
         case "medicine": MedicationEditView(existing: store.data.medications.first)
         case "history": NavigationStack { HistoryView() }
         case "lactose": NavigationStack { LactoseGuideView(start: 0) }
@@ -33,15 +34,14 @@ struct RootView: View {
         case "diaper":
             if let baby = store.data.baby { DiaperView(log: DiaperLog(date: Date(), stool: .soft, color: .white), baby: baby) }
         case "feed": FeedView(feed: FeedLog(date: Date(), kind: .bottle, milliliters: 120))
-        case "babycondition":
-            if let baby = store.data.baby, let first = store.data.babyCare.first { NavigationStack { BabyConditionView(baby: baby, conditionID: first.id) } }
+        case "babyguide":
+            if let baby = store.data.baby, let info = BabyLibrary.everything.first(where: { $0.id == "baby-rash" }) { NavigationStack { GuideView(info: info, months: baby.months()) } }
         case "login": LoginView()
         case "changeemail": ChangeEmailView()
         case "journey": NavigationStack { JourneyView(baby: store.data.isBabyMode) }
         case "babyhelp": NavigationStack { BabyWarningView() }
-        case "babyadd": if let baby = store.data.baby { AddBabyConditionView(baby: baby) }
-        case "condition":
-            if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
+        case "babyguides":
+            if let baby = store.data.baby { NavigationStack { GuideListView(list: BabyLibrary.all(days: baby.days()), months: baby.months(), group: .bowel) } }
         default: main
         }
         #else
@@ -53,7 +53,7 @@ struct RootView: View {
         if store.cloud.needsLogin {
             if store.cloud.hasChecked { LoginView() } else { Backdrop() }
         } else if store.cloud.isLoading && !store.data.isBabyMode && !store.data.profile.onboarded {
-            // Someone who already has a plan shouldn't be asked to set up again.
+            // Someone who already has logs shouldn't be asked to set up again.
             VStack(spacing: 16) {
                 GutPicture(figure: .adult, showsLabel: false).frame(maxWidth: 320)
                 Text(tr("Getting your logs")).font(.app(.headline)).foregroundStyle(Theme.ink)
@@ -65,14 +65,14 @@ struct RootView: View {
                 Group {
                     if store.data.isBabyMode, let baby = store.data.baby {
                         switch tab {
-                        case .today: BabyTodayView(baby: baby, openCare: { tab = .care })
+                        case .today: BabyTodayView(baby: baby)
                         case .food: BabyFeedingView(baby: baby)
                         case .trends: BabyTrendsView(baby: baby)
                         case .care: BabyCareView(baby: baby)
                         }
                     } else {
                         switch tab {
-                        case .today: TodayView(openCare: { tab = .care })
+                        case .today: TodayView()
                         case .food: FoodView()
                         case .trends: TrendsView()
                         case .care: CareView()

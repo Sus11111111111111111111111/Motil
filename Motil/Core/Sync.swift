@@ -86,14 +86,10 @@ enum Sync {
         data.profile = new
     }
 
-    /// Two devices set up separately both list the same condition or medicine. Keeps the server's copy.
+    /// Two devices set up separately both list the same medicine. Keeps the server's copy.
     private static func dropTwins(in data: inout AppData, known: [String: String]) {
-        let (conditions, medications) = (data.conditions, data.medications)
+        let medications = data.medications
         func isShared(_ kind: String, _ id: UUID) -> Bool { known[key(kind, id.uuidString)] != nil }
-        data.conditions.removeAll { mine in
-            !isShared("condition", mine.id) && mine.conditionID != "other" && mine.isActive
-                && conditions.contains { $0.conditionID == mine.conditionID && $0.isActive && isShared("condition", $0.id) }
-        }
         for mine in medications where !isShared("medication", mine.id) && mine.isActive {
             guard let twin = medications.first(where: {
                 $0.medicationID == mine.medicationID && $0.name == mine.name && $0.isActive && isShared("medication", $0.id)

@@ -343,7 +343,7 @@ enum BabyAlerts {
             }
         }
         if signs.contains(.dry) {
-            add("dry", .urgent, tr("Your baby may be getting dehydrated"), tr("Call your child's doctor now and keep offering milk or oral rehydration solution in small sips. If your baby is hard to wake or won't drink, go to the emergency department."))
+            add("dry", .urgent, tr("Your baby may need more fluid"), tr("Call your child's doctor now and keep offering milk or oral rehydration solution in small sips. If your baby is hard to wake or won't drink, go to the emergency department."))
         }
         if signs.contains(.forcefulVomit) && !signs.contains(.greenVomit) {
             add("forceful", .urgent, tr("Forceful vomiting needs a call today"), tr("Vomit that shoots out after feeds, in a baby who is hungry again right away, should be checked the same day. It's most common at 2 to 8 weeks."))
@@ -359,14 +359,14 @@ enum BabyAlerts {
             if days >= 14 || (log.isDirty && log.color.isPale) {
                 add("yellow", .urgent, tr("Still yellow after 2 weeks"), tr("Ask your child's doctor for a bilirubin blood test now, also if your baby seems well. Pale stool or dark urine makes this more urgent."))
             } else {
-                add("yellow", .urgent, tr("Have the yellow color checked"), tr("Newborn jaundice is common, but it should be checked. Call today, and go in at once if the yellow is spreading to the legs, or your baby is sleepy or feeding badly."))
+                add("yellow", .urgent, tr("Have the yellow color checked"), tr("Yellow skin is common in newborns, but it should be checked. Call today, and go in at once if the yellow is spreading to the legs, or your baby is sleepy or feeding badly."))
             }
         }
         if bled {
             if log.blood == .streak && log.color != .red && months >= 3 {
-                add("streak", .urgent, tr("Tell the doctor about the blood"), tr("A bright streak on hard stool is most often a small tear that heals. A doctor should still confirm it. Call sooner if it comes back or your child seems unwell."))
+                add("streak", .urgent, tr("Tell the doctor about the blood"), tr("A doctor should look at any blood, even a small streak. Call sooner if it comes back or your child seems unwell."))
             } else {
-                add("blood", .urgent, tr("Blood in the diaper: call now"), tr("Call your child's doctor right away. Common causes are a small tear or milk allergy, but some need quick treatment. Go to the emergency department if there is a lot, or your baby is pale, vomiting or in pain. Pink or orange powder in a wet diaper in the first week is usually concentrated urine."))
+                add("blood", .urgent, tr("Blood in the diaper: call now"), tr("Call your child's doctor right away. Some causes need quick treatment. Go to the emergency department if there is a lot, or your baby is pale, vomiting or in pain. Pink or orange powder in a wet diaper in the first week is usually concentrated urine."))
             }
         }
         if log.isDirty && log.color == .black && days >= 5 {
@@ -376,7 +376,7 @@ enum BabyAlerts {
             if months < 1 {
                 add("hard", .urgent, tr("Hard stool in a newborn"), tr("Real constipation is unusual in the first month. Call your child's doctor before trying anything at home."))
             } else {
-                add("hard", .advice, tr("Your baby may be constipated"), tr("Try bicycle legs and a warm bath. See the constipation guide in Care for what fits this age. Don't use a laxative, suppository or enema unless your doctor says so."))
+                add("hard", .advice, tr("Hard, pellet-like stool"), tr("Bicycle legs and a warm bath can help. The constipation guide in Care says more. Don't use a laxative, suppository or enema unless your doctor says so."))
             }
         }
         return out

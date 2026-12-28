@@ -45,7 +45,7 @@ enum AlertEngine {
             out.append(.init(id: "black-\(key)", level: .urgent, title: tr("Black stool needs a call today"),
                              body: tr("You haven't logged iron, bismuth or black licorice, which can also cause this. Black, sticky, tarry stool can mean bleeding in the stomach or upper gut. Contact a doctor right away. If you feel faint or vomit blood, call emergency services.")))
         } else if black {
-            out.append(.init(id: "blackok-\(key)", level: .advice, title: tr("Black stool, likely explained"),
+            out.append(.init(id: "blackok-\(key)", level: .advice, title: tr("Black stool after something you logged"),
                              body: tr("Something you logged can turn stool black. If it is sticky and tar-like, smells unusually strong, or continues after you stop, contact a doctor.")))
         }
 
@@ -55,10 +55,10 @@ enum AlertEngine {
                                  body: tr("Blood in the bowl or mixed into stool needs prompt medical advice, even if you have hemorrhoids. If it is heavy or won't stop, get emergency help.")))
             } else if log.bleeding == .onPaper && data.profile.isMinor {
                 out.append(.init(id: "paper-\(key)", level: .urgent, title: tr("Tell a doctor about the blood"),
-                                 body: tr("Hard stool often causes a small tear, and that heals. Under 18, any blood should still be checked. Tell a parent or guardian and call your doctor.")))
+                                 body: tr("Under 18, any blood should be checked, even a little. Tell a parent or guardian and call your doctor.")))
             } else if log.bleeding == .onPaper {
                 out.append(.init(id: "paper-\(key)", level: .advice, title: tr("Blood on the paper"),
-                                 body: tr("Small streaks are often from hemorrhoids or a fissure, but only a clinician can confirm that. Book a visit if this is new, keeps happening, or your bowel habit has changed.")))
+                                 body: tr("Only a clinician can tell where it comes from. Book a visit if this is new, keeps happening, or your bowel habit has changed.")))
             } else if red && !redCauses {
                 out.append(.init(id: "red-\(key)", level: .urgent, title: tr("Red stool without a red food"),
                                  body: tr("You haven't logged beets, tomato or red coloring in the last three days. Red can mean bleeding, so contact a doctor promptly.")))
@@ -85,7 +85,7 @@ enum AlertEngine {
         }
         if log.pain >= 8 && !log.warningSigns.contains(.severeBellyPain) {
             out.append(.init(id: "pain-\(key)", level: .urgent, title: tr("That much pain deserves care"),
-                             body: tr("You rated the pain \(log.pain) out of 10. Severe rectal pain, or pain with fever or a swollen lump, should be seen quickly because it can be an abscess.")))
+                             body: tr("You rated the pain \(log.pain) out of 10. Severe rectal pain, or pain with fever or a swollen lump, should be seen quickly.")))
         }
         return out
     }
@@ -123,7 +123,7 @@ enum AlertEngine {
             .map { Day.key($0.date, calendar) })
         if bleeds.count >= 3 {
             out.append(.init(id: "bleeds-\(bleeds.max() ?? "")", level: .urgent, title: tr("Bleeding on \(bleeds.count) days in two weeks"),
-                             body: tr("Repeated bleeding should be examined, even when hemorrhoids are the likely cause. Book an appointment and bring your log.")))
+                             body: tr("Repeated bleeding should be examined. Book an appointment and bring your log.")))
         }
         return out
     }

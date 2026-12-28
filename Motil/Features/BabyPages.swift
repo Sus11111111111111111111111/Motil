@@ -138,46 +138,17 @@ struct BabyTrendsView: View {
 }
 
 struct BabyCareView: View {
-    @Environment(AppStore.self) private var store
-    @State private var adding = false
     var baby: Baby
 
     var body: some View {
-        let active = store.data.babyCare.filter(\.isActive)
         Page(fills: true) {
-            HStack(alignment: .bottom) {
-                PageHeader(title: tr("Care"), detail: tr("What helps at \(baby.stage().title.lowercased())"))
-                Spacer(minLength: 8)
-                RoundButton(symbol: "plus", label: tr("Add condition")) { adding = true }
-            }
+            PageHeader(title: tr("Care"), detail: tr("Guides for \(baby.stage().title.lowercased())"))
             TwoColumns {
-                if active.isEmpty {
-                    Card {
-                        VStack(alignment: .leading, spacing: 12) {
-                            PanelTitle(text: tr("Is your baby dealing with something?"))
-                            Text(tr("Add constipation, diaper rash, reflux, lactose intolerance and more. The steps, times and warning signs are made for this age."))
-                                .font(.app(.subheadline)).foregroundStyle(.muted)
-                            Button(tr("Add condition")) { adding = true }.buttonStyle(QuietButtonStyle())
-                        }
-                    }
-                }
-                ForEach(active) { condition in
-                    let info = BabyLibrary.info(for: condition, days: baby.days())
-                    NavigationLink { BabyConditionView(baby: baby, conditionID: condition.id) } label: {
-                        StripCard(title: condition.customName ?? info.name, tag: tr("Day \(Day.between(condition.startDate, Date()) + 1)"), footer: CarePlan.outlook(info.course), link: tr("Details")) {
-                            Text(info.courseNote).font(.app(.subheadline)).multilineTextAlignment(.leading)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                BabyPlanCard(baby: baby)
-            } trailing: {
-                RowGroup(tr("Not without a doctor")) { BulletList(items: BabyLibrary.never, symbol: "ban", tint: Theme.bad) }
+                SectionTitle(text: tr("Conditions explained"))
+                GuideLinks(list: BabyLibrary.all(days: baby.days()), months: baby.months())
                 Card {
                     VStack(spacing: 16) {
                         NavigationLink { BabyWarningView() } label: { link(tr("When to get help"), "stethoscope") }
-                        Hairline()
-                        NavigationLink { BabyGuideView(baby: baby) } label: { link(tr("All conditions explained"), "library") }
                         Hairline()
                         NavigationLink { LactoseGuideView() } label: { link(tr("Lactose intolerance by age"), "milk") }
                         Hairline()
@@ -185,11 +156,12 @@ struct BabyCareView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            } trailing: {
+                RowGroup(tr("Not without a doctor")) { BulletList(items: BabyLibrary.never, symbol: "ban", tint: Theme.bad) }
                 Text(tr("Motil offers general information. It can't examine your baby. If something feels wrong, call your child's doctor, even without a warning here."))
                     .font(.app(.footnote)).foregroundStyle(.muted)
             }
         }
-        .sheet(isPresented: $adding) { AddBabyConditionView(baby: baby).panelSheet() }
     }
 
     private func link(_ title: String, _ symbol: String) -> some View {
@@ -199,143 +171,6 @@ struct BabyCareView: View {
             ArrowDot()
         }
         .contentShape(Rectangle())
-    }
-}
-
-/// What a condition means and what to do, for the baby pages and the guides.
-struct ConditionFacts: View {
-    var info: ConditionInfo
-    var showsSteps = true
-
-    var body: some View {
-        Text(info.summary).foregroundStyle(.muted).padding(.horizontal, 6)
-        RowGroup(CarePlan.outlook(info.course)) { Text(info.courseNote).font(.app(.subheadline)) }
-        if !info.tips.isEmpty { RowGroup(tr("What helps")) { BulletList(items: info.tips, symbol: "check", tint: Theme.good) } }
-        RowGroup(tr("See a doctor if")) { BulletList(items: info.seeDoctor, symbol: "stethoscope", tint: Theme.bad) }
-        if !info.sources.isEmpty { RowGroup(tr("Sources")) { SourceLinks(ids: info.sources) } }
-    }
-}
-
-struct BabyConditionView: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirmDelete = false
-    var baby: Baby
-    var conditionID: UUID
-
-    var body: some View {
-        let condition = store.data.babyCare.first { $0.id == conditionID }
-        Page {
-            if let condition {
-                let info = BabyLibrary.info(for: condition, days: baby.days())
-                ConditionFacts(info: info)
-                Card {
-                    DateRow(info.startLabel, date: Binding(get: { condition.startDate }, set: { new in
-                        var changed = condition
-                        changed.startDate = new
-                        store.saveBabyCondition(changed)
-                    }), from: baby.birthDate, to: Date())
-                }
-                Button(tr("Mark as resolved")) {
-                    var changed = condition
-                    changed.resolvedDate = Date()
-                    dismiss()
-                    store.saveBabyCondition(changed)
-                }
-                .buttonStyle(QuietButtonStyle())
-                .frame(maxWidth: .infinity)
-                Button(tr("Remove")) { confirmDelete = true }.buttonStyle(.plain).font(.app(.subheadline, .medium)).foregroundStyle(Theme.bad).frame(maxWidth: .infinity, minHeight: 44)
-            }
-        }
-        .screen(condition.map { $0.customName ?? BabyLibrary.info(for: $0, days: baby.days()).name } ?? "")
-        .dialog(tr("Remove this condition?"), isPresented: $confirmDelete, message: tr("The diaper logs stay."), actions: [
-            DialogAction(title: tr("Remove"), destructive: true) { dismiss(); store.deleteBabyCondition(conditionID) },
-        ])
-    }
-}
-
-/// Every condition that fits the baby's age, to read or to add.
-private struct BabyConditionList: View {
-    var baby: Baby
-    var pick: (ConditionInfo) -> Void
-    @State private var search = ""
-
-    var body: some View {
-        let query = search.trimmingCharacters(in: .whitespaces)
-        InputField(tr("Search conditions"), text: $search, icon: "search")
-        ForEach(ConditionInfo.Group.allCases) { group in
-            let matches = BabyLibrary.all(days: baby.days()).filter { $0.group == group && (Search.matches($0.name, query) || Search.matches($0.summary, query)) }
-            if !matches.isEmpty {
-                RowGroup(group.title) {
-                    ForEach(matches) { info in
-                        if info.id != matches.first?.id { Hairline() }
-                        Button { pick(info) } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(info.name).foregroundStyle(Theme.ink)
-                                    Text(info.summary).font(.app(.footnote)).foregroundStyle(.muted)
-                                }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                                ArrowDot()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct AddBabyConditionView: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var picked: ConditionInfo?
-    @State private var date = Date()
-    @State private var name = ""
-    var baby: Baby
-
-    var body: some View {
-        NavigationStack {
-            Page {
-                BabyConditionList(baby: baby) { picked = $0 }
-                Button(tr("Something else")) { picked = BabyLibrary.other }.buttonStyle(QuietButtonStyle())
-            }
-            .screen(tr("Add condition"), closes: true)
-            .navigationDestination(item: $picked) { info in
-                let isOther = info.id == BabyLibrary.other.id
-                let trimmed = name.trimmingCharacters(in: .whitespaces)
-                Page {
-                    if isOther { InputField(tr("Name"), text: $name) }
-                    Card { DateRow(info.startLabel, date: $date, from: baby.birthDate, to: Date()) }
-                    Button(tr("Add")) {
-                        store.saveBabyCondition(UserCondition(conditionID: info.id, customName: isOther ? trimmed : nil, startDate: date))
-                        dismiss()
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .frame(maxWidth: .infinity)
-                    .disabled(isOther && trimmed.isEmpty)
-                    .opacity(isOther && trimmed.isEmpty ? 0.35 : 1)
-                    ConditionFacts(info: info)
-                }
-                .screen(info.name)
-            }
-        }
-    }
-}
-
-struct BabyGuideView: View {
-    @State private var picked: ConditionInfo?
-    var baby: Baby
-
-    var body: some View {
-        Page { BabyConditionList(baby: baby) { picked = $0 } }
-            .screen(tr("All conditions explained"))
-            .navigationDestination(item: $picked) { info in
-                Page { ConditionFacts(info: info) }.screen(info.name)
-            }
     }
 }
 
@@ -375,7 +210,7 @@ struct LactoseGuideView: View {
     var body: some View {
         Page {
             PillPicker(options: [(Age.newborn, tr("Newborn")), (Age.infant, tr("Infant")), (Age.minor, tr("Under 18")), (Age.adult, tr("Adult"))], selection: $age)
-            ConditionFacts(info: info)
+            ConditionFacts(info: info, months: age == .newborn ? 0 : age == .infant ? 12 : nil)
         }
         .screen(tr("Lactose intolerance"))
         .onAppear { age = Age.allCases[start] }

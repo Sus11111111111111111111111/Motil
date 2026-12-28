@@ -214,38 +214,4 @@ enum MedicationLibrary {
             caution: ["Constipation is very common, and straining can hurt a healing wound.", "Don't mix with alcohol or sedatives."],
             pull: -1.0, sources: ["hemop"]),
     ]
-
-    /// Medicines commonly used for a condition, shown as shortcuts when adding one.
-    static func common(for conditionID: String) -> [String] {
-        switch conditionID {
-        case "thrombosed": return ["lidocaine", "docusate", "psyllium", "acetaminophen", "nsaid"]
-        case "hem-prolapse", "prolapse", "rectal-ulcer", "rectocele", "dyssynergia", "stenosis": return ["psyllium", "docusate", "peg"]
-        case "sphincterotomy", "fistulotomy", "seton", "prolapse-op", "anoplasty", "pilonidal-op": return ["psyllium", "docusate", "acetaminophen", "opioid", "antibiotic", "povidone"]
-        case "abscess-new", "pilonidal", "sti", "hidradenitis": return ["antibiotic"]
-        case "warts": return ["imiquimod"]
-        case "pinworms": return ["pinwormmed"]
-        case "impaction": return ["peg", "stimulant", "psyllium"]
-        case "proctitis": return ["mesalamine", "antibiotic"]
-        case "perianal-crohns": return ["biologic", "antibiotic"]
-        case "hemorrhoids": return ["hydrocortisone", "witchhazel", "phenylephrine", "lidocaine", "barrier", "flavonoid", "psyllium", "docusate"]
-        case "fissure-acute": return ["psyllium", "lidocaine", "docusate", "peg"]
-        case "fissure-chronic": return ["ccb", "nitroglycerin", "psyllium", "lidocaine"]
-        case "banding", "hemorrhoidectomy": return ["psyllium", "docusate", "acetaminophen", "opioid", "lidocaine", "povidone"]
-        case "abscess", "fistula": return ["antibiotic", "psyllium", "acetaminophen", "opioid", "povidone"]
-        case "itch": return ["barrier", "hydrocortisone", "witchhazel"]
-        case "skin": return ["antifungal", "barrier", "hydrocortisone", "antibioticointment"]
-        case "constipation", "ibs-c": return ["psyllium", "peg", "docusate", "stimulant"]
-        case "gastroenteritis": return ["ors", "loperamide", "bismuth"]
-        case "ibs-d", "ibs-m": return ["loperamide", "antispasmodic", "psyllium"]
-        case "uc": return ["mesalamine", "steroid", "biologic"]
-        case "crohns": return ["steroid", "biologic", "iron"]
-        case "diverticulitis": return ["antibiotic"]
-        case "diverticulosis": return ["psyllium"]
-        case "ulcer": return ["ppi", "antibiotic", "bismuth"]
-        case "gerd": return ["ppi"]
-        case "incontinence": return ["loperamide", "psyllium"]
-        case "celiac": return ["iron"]
-        default: return []
-        }
-    }
 }
