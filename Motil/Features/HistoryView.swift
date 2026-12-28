@@ -16,6 +16,7 @@ struct HistoryView: View {
                 ContentUnavailableView("No logs yet", systemImage: "list.bullet", description: Text("Your movements will appear here."))
             }
         }
+        .appForm()
         .navigationTitle("All logs")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -32,8 +33,8 @@ private struct HistoryRow: View {
                 Image(systemName: "minus.circle").foregroundStyle(.secondary).frame(width: 60, height: 40)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.subheadline.weight(.medium))
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.app(.subheadline, .medium))
+                Text(detail).font(.app(.footnote)).foregroundStyle(.secondary)
             }
         }
     }
@@ -60,8 +61,8 @@ struct LogDetailView: View {
                     Card {
                         VStack(spacing: 12) {
                             StoolArt(form: log.form, color: log.color).frame(height: 120)
-                            Text(log.form.title).font(.title3.weight(.semibold))
-                            Text(log.color.meaning).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            Text(log.form.title).font(.app(.title3, .medium))
+                            Text(log.color.meaning).font(.app(.subheadline)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -114,7 +115,7 @@ struct LogDetailView: View {
             Spacer()
             Text(value).multilineTextAlignment(.trailing)
         }
-        .font(.subheadline)
+        .font(.app(.subheadline))
         .accessibilityElement(children: .combine)
     }
 }

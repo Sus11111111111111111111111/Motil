@@ -41,19 +41,19 @@ struct TodayView: View {
     }
 
     private var startCard: some View {
-        Card(padding: 20) {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Heading to the bathroom?").font(.title3.weight(.semibold))
+        AuraCard(aura: .teal) {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Heading to the bathroom?").font(.app(.title2, .medium))
                     Text("Start the timer and put your phone down. We'll nudge you at \(store.data.profile.nudgeMinutes) minutes.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 Button { store.startSession() } label: { Label("Start timer", systemImage: "play.fill") }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(onAura: true))
                 HStack(spacing: 10) {
-                    Button("Log without timer") { store.newManualLog() }.buttonStyle(QuietButtonStyle())
+                    Button("Log without timer") { store.newManualLog() }.buttonStyle(QuietButtonStyle(onAura: true))
                     if !store.streak.loggedToday {
-                        Button("Nothing today") { store.checkIn() }.buttonStyle(QuietButtonStyle())
+                        Button("Nothing today") { store.checkIn() }.buttonStyle(QuietButtonStyle(onAura: true))
                     }
                 }
             }
@@ -71,11 +71,11 @@ struct TodayView: View {
                  value: week.mean.map { Format.number($0) } ?? "–", unit: week.isEmpty ? "" : "min",
                  note: week.isEmpty ? "No timed visits this week" : "Average this week")
             Button(action: openFood) {
-                Tile(title: "Fiber", symbol: "leaf.fill", tint: Theme.good, value: Format.number(fiber), unit: "g",
+                Tile(title: "Fiber", symbol: "leaf", tint: Theme.good, value: Format.number(fiber), unit: "g",
                      note: "Goal \(Int(data.profile.fiberGoal)) g")
             }
             Button(action: openFood) {
-                Tile(title: "Water", symbol: "drop.fill", tint: Theme.blue, value: Format.number(water / 1000), unit: "L",
+                Tile(title: "Water", symbol: "drop", tint: Theme.blue, value: Format.number(water / 1000), unit: "L",
                      note: "Goal \(Format.number(data.profile.waterGoal / 1000)) L")
             }
         }
@@ -95,7 +95,7 @@ private struct StreakBadge: View {
         HStack(spacing: 4) {
             Image(systemName: streak.loggedToday ? "flame.fill" : "flame")
                 .foregroundStyle(streak.current > 0 ? Theme.warn : Color.secondary)
-            Text("\(streak.current)").font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text("\(streak.current)").font(.app(.subheadline, .semibold)).monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(streak.current)-day streak. \(streak.loggedToday ? "Logged today." : "Not logged yet today.")")
@@ -110,25 +110,25 @@ struct ForecastCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("Your next stool").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                        Text("Your next stool").font(.app(.headline))
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 16) {
                         StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown)
                             .frame(width: 110, height: 76)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(forecast.headline).font(.title3.weight(.semibold))
+                            Text(forecast.headline).font(.app(.title3, .medium))
                             Group {
                                 Text("Around type \(forecast.form.rawValue)")
                                 Text("\(forecast.confidence.rawValue) confidence")
                             }
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.app(.subheadline)).foregroundStyle(.secondary)
                         }
                     }
                     if !forecast.residues.isEmpty {
                         Text("You may notice " + forecast.residues.prefix(3).map { $0.residue.title.lowercased() }.formatted(.list(type: .and)))
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -142,30 +142,31 @@ private struct ScoreCard: View {
     var score: GutScore?
 
     var body: some View {
-        Card {
-            if let score {
-                HStack(spacing: 20) {
-                    Ring(progress: Double(score.total) / 100, tint: Theme.accent) {
-                        Text("\(score.total)").font(.system(size: 32, weight: .light)).monospacedDigit()
-                    }
-                    .frame(width: 104, height: 104)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(score.label).font(.headline)
+        if let score {
+            AuraCard(aura: .green) {
+                VStack(spacing: 20) {
+                    Text("Your week").font(.app(.headline))
+                    DotNumber(text: "\(score.total)").frame(height: 72)
+                    Text(score.label).font(.app(.headline))
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())], spacing: 16) {
                         ForEach(score.parts) { part in
-                            HStack(spacing: 10) {
-                                Text(part.name).font(.footnote).foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
-                                Bar(progress: part.value, tint: Theme.accent)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(part.name).font(.app(.footnote, .medium))
+                                Bar(progress: part.value, tint: Theme.lime, track: .white.opacity(0.28))
                             }
                         }
                     }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Weekly gut summary \(score.total) of 100. \(score.label).")
-            } else {
+                .frame(maxWidth: .infinity)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Weekly gut summary \(score.total) of 100. \(score.label).")
+        } else {
+            Card {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Weekly summary").font(.headline)
+                    Text("Weekly summary").font(.app(.headline))
                     Text("Log \(GutScore.minimumLogs) movements in a week to see your form, time, ease and rhythm in one score.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -177,11 +178,11 @@ struct TipCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Tip", systemImage: "lightbulb.fill").font(.footnote.weight(.medium)).foregroundStyle(Theme.violet)
-                Text(tip.title).font(.headline)
-                Text(tip.body).font(.subheadline).foregroundStyle(.secondary)
+                Label("Tip", systemImage: "lightbulb").font(.app(.subheadline, .medium)).foregroundStyle(Theme.violet)
+                Text(tip.title).font(.app(.headline))
+                Text(tip.body).font(.app(.subheadline)).foregroundStyle(.secondary)
                 if let source = tip.source.flatMap({ Sources.byID[$0] }), let url = URL(string: source.url) {
-                    Link(source.publisher, destination: url).font(.footnote).frame(minHeight: 32)
+                    Link(source.publisher, destination: url).font(.app(.footnote, .medium)).foregroundStyle(Theme.accent).frame(minHeight: 32)
                 }
             }
         }
@@ -199,20 +200,20 @@ private struct CareSummaryCard: View {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Your care plan").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                        Text("Your care plan").font(.app(.headline))
                         Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                     if let condition = store.data.activeConditions.first {
                         let status = RecoveryEngine.status(condition, data: store.data)
-                        Text(status.headline).font(.title3.weight(.semibold))
-                        Text(status.message).font(.subheadline).foregroundStyle(.secondary)
+                        Text(status.headline).font(.app(.title3, .medium))
+                        Text(status.message).font(.app(.subheadline)).foregroundStyle(.secondary)
                     }
                     if !tasks.isEmpty {
                         Bar(progress: Double(done) / Double(tasks.count), tint: Theme.accent)
-                        Text("\(done) of \(tasks.count) daily steps done").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(done) of \(tasks.count) daily steps done").font(.app(.footnote)).foregroundStyle(.secondary)
                     } else if store.data.activeConditions.isEmpty {
-                        Text("Medicines").font(.title3.weight(.semibold))
+                        Text("Medicines").font(.app(.title3, .medium))
                     }
                 }
                 .multilineTextAlignment(.leading)

@@ -5,11 +5,14 @@ struct MotilApp: App {
     @State private var store = MotilApp.makeStore()
     @Environment(\.scenePhase) private var phase
 
+    init() { Typeface.applyToSystemBars() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
-                .tint(Theme.accent)
+                .font(.app(.body))
+                .tint(Theme.ink)
         }
         .onChange(of: phase, initial: true) { _, new in
             if new == .active { Task { await store.becameActive() } }

@@ -32,8 +32,8 @@ struct ResultView: View {
             HStack(spacing: 16) {
                 StoolArt(form: log.form, color: log.color).frame(width: 110, height: 80)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(log.form.title).font(.headline)
-                    Text(log.form.meaning).font(.subheadline).foregroundStyle(.secondary)
+                    Text(log.form.title).font(.app(.headline))
+                    Text(log.form.meaning).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -44,15 +44,15 @@ struct ResultView: View {
         let close = abs(Double(log.form.rawValue) - expected) <= 1
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text(close ? "As expected" : "A surprise").font(.headline)
+                Text(close ? "As expected" : "A surprise").font(.app(.headline))
                 Text(close
                      ? "Your food pointed to type \(guess.rawValue), and you logged type \(log.form.rawValue)."
                      : "Your food pointed to type \(guess.rawValue), but you logged type \(log.form.rawValue). Stress, sleep, medicine or a bug can all do that.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.app(.subheadline)).foregroundStyle(.secondary)
                 ForEach(log.residues) { residue in
                     Divider()
-                    Text(residue.title).font(.subheadline.weight(.semibold))
-                    Text(residue.why).font(.subheadline).foregroundStyle(.secondary)
+                    Text(residue.title).font(.app(.subheadline, .semibold))
+                    Text(residue.why).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -62,11 +62,11 @@ struct ResultView: View {
         let streak = store.streak
         return Card {
             HStack(spacing: 14) {
-                Image(systemName: "flame.fill").font(.title2).foregroundStyle(Theme.warn)
+                Image(systemName: "flame.fill").font(.app(.title2)).foregroundStyle(Theme.warn)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak").font(.headline)
+                    Text(streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak").font(.app(.headline))
                     if let next = streak.next {
-                        Text("\(next - streak.current) to go until \(next) days").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(next - streak.current) to go until \(next) days").font(.app(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -83,11 +83,9 @@ struct StrainCard: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Strain estimate").font(.headline)
+                    Text("Strain estimate").font(.app(.headline))
                     Spacer()
-                    Label(estimate.level.rawValue, systemImage: estimate.level.symbol)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(estimate.level.tint)
+                    Badge(text: estimate.level.rawValue, symbol: estimate.level.symbol, tone: estimate.level.tone)
                 }
                 BigNumber(value: "\(estimate.score)", unit: "of 100")
                 ForEach(estimate.parts) { part in
@@ -97,15 +95,15 @@ struct StrainCard: View {
                             Spacer()
                             Text(part.detail).foregroundStyle(.secondary)
                         }
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         Bar(progress: part.value, tint: Theme.accent)
                     }
                     .accessibilityElement(children: .combine)
                 }
                 if let note = StrainEstimator.discomfortNote(log) {
-                    Text(note).font(.subheadline)
+                    Text(note).font(.app(.subheadline))
                 }
-                Text(footnote(estimate)).font(.footnote).foregroundStyle(.secondary)
+                Text(footnote(estimate)).font(.app(.footnote)).foregroundStyle(.secondary)
             }
         }
     }

@@ -4,5 +4,12 @@
 <dict>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Motil can ring an alarm when you reach your time limit, even in silent mode. It's off unless you turn it on.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Urbanist-Light.ttf</string>
+		<string>Urbanist-Regular.ttf</string>
+		<string>Urbanist-Medium.ttf</string>
+		<string>Urbanist-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>

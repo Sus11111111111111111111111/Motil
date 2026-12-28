@@ -24,7 +24,7 @@ struct CareView: View {
                 SectionTitle(text: "Learn")
                 learnLinks
                 Text("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.app(.footnote)).foregroundStyle(.secondary)
             }
             .navigationTitle("Care")
             .toolbar {
@@ -50,9 +50,9 @@ struct CareView: View {
         if active.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Anything you're dealing with?").font(.headline)
+                    Text("Anything you're dealing with?").font(.app(.headline))
                     Text("Add a condition to get a daily plan, medicine reminders and a recovery timeline.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                     Button("Add condition") { sheet = .addCondition }.buttonStyle(QuietButtonStyle())
                 }
             }
@@ -71,7 +71,7 @@ struct CareView: View {
         if meds.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Add what you take to get reminders, how-to tips and safety notes.").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Add what you take to get reminders, how-to tips and safety notes.").font(.app(.subheadline)).foregroundStyle(.secondary)
                     Button("Add medicine") { sheet = .medication(nil) }.buttonStyle(QuietButtonStyle())
                 }
             }
@@ -86,7 +86,7 @@ struct CareView: View {
             SectionTitle(text: "Today's plan")
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(encouragement(done, tasks.count)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(encouragement(done, tasks.count)).font(.app(.subheadline)).foregroundStyle(.secondary)
                     ForEach(tasks) { task in
                         Button { store.toggleTask(task) } label: { TaskRow(task: task, done: store.isTicked(task)) }
                             .buttonStyle(.plain)
@@ -120,7 +120,7 @@ struct CareView: View {
         HStack {
             Label(title, systemImage: symbol)
             Spacer()
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
     }
@@ -133,11 +133,11 @@ private struct TaskRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title2)
+                .font(.app(.title2))
                 .foregroundStyle(done ? Theme.good : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).font(.subheadline.weight(.medium))
-                Text(task.detail).font(.footnote).foregroundStyle(.secondary)
+                Text(task.title).font(.app(.subheadline, .medium))
+                Text(task.detail).font(.app(.footnote)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -153,20 +153,20 @@ struct RecoveryCard: View {
     var showsChevron = false
 
     var body: some View {
-        Card(padding: 20) {
+        AuraCard(aura: .amber) {
             HStack(alignment: .center, spacing: 18) {
                 gauge
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(condition.displayName).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                        Text(condition.displayName).font(.app(.subheadline, .medium)).foregroundStyle(.secondary)
                         Spacer()
-                        if showsChevron { Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary) }
+                        if showsChevron { Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary) }
                     }
-                    Text(status.headline).font(.title3.weight(.semibold))
+                    Text(status.headline).font(.app(.title3, .medium))
                     if let stage = RecoveryEngine.stageTitle(condition, status: status) {
-                        Text("Stage: \(stage)").font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
+                        Text("Stage: \(stage)").font(.app(.subheadline, .medium))
                     }
-                    Text(status.message).font(.subheadline).foregroundStyle(.secondary)
+                    Text(status.message).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.leading)
             }
@@ -176,19 +176,19 @@ struct RecoveryCard: View {
     @ViewBuilder private var gauge: some View {
         switch status.kind {
         case .window(_, _, let progress, _):
-            Ring(progress: progress, tint: Theme.accent, lineWidth: 8) {
-                Text("Day \(Day.between(condition.startDate, Date()) + 1)").font(.footnote.weight(.semibold)).monospacedDigit()
+            Ring(progress: progress, tint: Theme.onLime, track: .white.opacity(0.45), lineWidth: 7) {
+                Text("Day \(Day.between(condition.startDate, Date()) + 1)").font(.app(.footnote, .semibold)).monospacedDigit()
             }
             .frame(width: 78, height: 78)
         case .overdue:
-            Image(systemName: "stethoscope").font(.title).foregroundStyle(Theme.warn).frame(width: 78, height: 78)
+            Image(systemName: "stethoscope").font(.app(.title)).frame(width: 78, height: 78)
         case .calm(let days, let best):
-            Ring(progress: best == 0 ? 0 : Double(days) / Double(best), tint: Theme.accent, lineWidth: 8) {
-                Text("\(days)").font(.title2.weight(.light)).monospacedDigit()
+            Ring(progress: best == 0 ? 0 : Double(days) / Double(best), tint: Theme.onLime, track: .white.opacity(0.45), lineWidth: 7) {
+                Text("\(days)").font(.app(.title2, .light)).monospacedDigit()
             }
             .frame(width: 78, height: 78)
         case .none:
-            Image(systemName: "heart.text.square").font(.title).foregroundStyle(Theme.accent).frame(width: 78, height: 78)
+            Image(systemName: "heart.text.square").font(.app(.title)).frame(width: 78, height: 78)
         }
     }
 }
@@ -212,35 +212,35 @@ private struct MedicationCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(med.name).font(.headline)
+                        Text(med.name).font(.app(.headline))
                         if !med.instructions.isEmpty {
-                            Text(med.instructions).font(.subheadline).foregroundStyle(.secondary)
+                            Text(med.instructions).font(.app(.subheadline)).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Button("Edit", action: edit).font(.subheadline).frame(minHeight: 44)
+                    Button("Edit", action: edit).font(.app(.subheadline)).frame(minHeight: 44)
                 }
                 if med.times.isEmpty {
                     Button("Log a dose now") { store.toggleDose(med, slot: nil) }.buttonStyle(QuietButtonStyle())
                     if let last = store.data.doses.filter({ $0.medicationID == med.id }).map(\.date).max() {
-                        Text("Last taken \(Format.ago(last))").font(.footnote).foregroundStyle(.secondary)
+                        Text("Last taken \(Format.ago(last))").font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 } else {
                     FlowLayout {
                         ForEach(med.times, id: \.self) { slot in
-                            Chip(title: slot.label, selected: store.data.isTaken(med, slot: slot, on: Date()), tint: Theme.good) {
+                            Chip(title: slot.label, selected: store.data.isTaken(med, slot: slot, on: Date())) {
                                 store.toggleDose(med, slot: slot)
                             }
                         }
                     }
                     if week.due > 0 {
-                        Text("\(week.taken) of \(week.due) doses in the last 7 days").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(week.taken) of \(week.due) doses in the last 7 days").font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 }
-                if let notice = store.data.courseNotice(med) { Text(notice).font(.footnote.weight(.medium)) }
+                if let notice = store.data.courseNotice(med) { Text(notice).font(.app(.footnote, .medium)) }
                 if let info {
                     NavigationLink { MedicationInfoView(info: info) } label: {
-                        Label("How to use and what to watch for", systemImage: "info.circle").font(.subheadline)
+                        Label("How to use and what to watch for", systemImage: "info.circle").font(.app(.subheadline))
                     }
                 }
             }
@@ -267,7 +267,7 @@ struct MedicationInfoView: View {
             Card { BulletList(items: info.howTo, symbol: "checkmark", tint: Theme.good) }
             SectionTitle(text: "Watch out for")
             Card { BulletList(items: info.caution, symbol: "exclamationmark.triangle.fill", tint: Theme.warn) }
-            Text("General label information. Your prescriber's or pharmacist's instructions come first.").font(.footnote).foregroundStyle(.secondary)
+            Text("General label information. Your prescriber's or pharmacist's instructions come first.").font(.app(.footnote)).foregroundStyle(.secondary)
             if !info.sources.isEmpty {
                 SectionTitle(text: "Sources")
                 Card { SourceLinks(ids: info.sources) }
@@ -298,7 +298,7 @@ struct ConditionView: View {
                 Card {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Using a cream, antiseptic or other medicine for this? Add it to get directions, warnings and reminders.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.app(.subheadline)).foregroundStyle(.secondary)
                         Button("Add medicine") { addingMedicine = true }.buttonStyle(QuietButtonStyle())
                     }
                 }
@@ -340,10 +340,10 @@ struct ConditionView: View {
                 }
                 LabeledContent("Last 7 days", value: status.trend.rawValue)
                 if status.setbacks > 0 { LabeledContent("Setback days", value: "\(status.setbacks)") }
-                Text(info.courseNote).font(.subheadline).foregroundStyle(.secondary)
+                Text(info.courseNote).font(.app(.subheadline)).foregroundStyle(.secondary)
                 if case .heals = info.course, !status.fromClinician {
                     Text("This is how long it takes most people, not a promise. Days with hard stool, bleeding or heavy straining each move the window back a day. That is the app's rule of thumb.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.app(.footnote)).foregroundStyle(.secondary)
                 }
                 Divider()
                 DatePicker(info.course == .ongoing ? "Since" : "Started", selection: binding(condition, \.startDate), in: ...Date(), displayedComponents: .date)
@@ -386,7 +386,7 @@ private struct StagesCard: View {
                         row(stage, index: index, current: current)
                     }
                     if current != nil {
-                        Text("Based on typical timing. How you feel, and what your clinician sees, matters more.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Based on typical timing. How you feel, and what your clinician sees, matters more.").font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -398,17 +398,17 @@ private struct StagesCard: View {
         let isPast = current.map { index < $0 } ?? false
         return HStack(alignment: .top, spacing: 14) {
             Image(systemName: isPast ? "checkmark.circle.fill" : (isNow ? "largecircle.fill.circle" : (current == nil ? "\(index + 1).circle" : "circle")))
-                .font(.title3)
+                .font(.app(.title3))
                 .foregroundStyle(isNow || isPast || current == nil ? Theme.accent : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(stage.title).font(.subheadline.weight(.semibold))
+                    Text(stage.title).font(.app(.subheadline, .semibold))
                     Spacer()
                     if let day = stage.fromDay {
-                        Text(isNow ? "Now" : (day == 0 ? "Start" : "From day \(day + 1)")).font(.footnote).foregroundStyle(.secondary)
+                        Text(isNow ? "Now" : (day == 0 ? "Start" : "From day \(day + 1)")).font(.app(.footnote)).foregroundStyle(.secondary)
                     }
                 }
-                Text(stage.detail).font(.footnote).foregroundStyle(.secondary)
+                Text(stage.detail).font(.app(.footnote)).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -435,6 +435,7 @@ struct AddConditionView: View {
                 Section { row(ConditionLibrary.other) }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search conditions")
+            .appForm()
             .navigationTitle("Add condition")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -451,7 +452,7 @@ struct AddConditionView: View {
         Button { picked = info } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(info.name).foregroundStyle(Color.primary)
-                Text(info.summary).font(.footnote).foregroundStyle(.secondary)
+                Text(info.summary).font(.app(.footnote)).foregroundStyle(.secondary)
             }
         }
     }
@@ -470,6 +471,7 @@ struct AddConditionView: View {
                 Text(info.courseNote)
             }
         }
+        .appForm()
         .navigationTitle(info.name)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -523,7 +525,7 @@ struct MedicationEditView: View {
                 }
                 if let info = MedicationLibrary.byID[med.medicationID] {
                     Section("Watch out for") {
-                        ForEach(info.caution, id: \.self) { Text($0).font(.subheadline) }
+                        ForEach(info.caution, id: \.self) { Text($0).font(.app(.subheadline)) }
                     }
                 }
                 if existing != nil {
@@ -535,6 +537,7 @@ struct MedicationEditView: View {
                     }
                 }
             }
+            .appForm()
             .navigationTitle(existing == nil ? "Add medicine" : "Edit medicine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

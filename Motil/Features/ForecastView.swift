@@ -9,10 +9,10 @@ struct ForecastView: View {
             Card {
                 VStack(spacing: 14) {
                     StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown).frame(height: 130)
-                    Text(forecast.headline).font(.title2.weight(.semibold))
+                    Text(forecast.headline).font(.app(.title2, .medium))
                     ScaleBar(low: forecast.low, high: forecast.high, value: forecast.expected)
                     Text("Confidence: \(forecast.confidence.rawValue.lowercased()). It grows as you log more meals and movements.")
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.app(.footnote)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -21,15 +21,15 @@ struct ForecastView: View {
             Card {
                 if forecast.drivers.isEmpty {
                     Text("Nothing you logged is pulling it firmer or looser right now, so this is based on your usual.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 14) {
                         ForEach(forecast.drivers.prefix(6)) { driver in
                             HStack {
-                                Text(driver.text).font(.subheadline)
+                                Text(driver.text).font(.app(.subheadline))
                                 Spacer()
                                 Label(driver.effect > 0 ? "Softer" : "Firmer", systemImage: driver.effect > 0 ? "arrow.right" : "arrow.left")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .font(.app(.subheadline)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -43,14 +43,14 @@ struct ForecastView: View {
                         HStack(spacing: 12) {
                             Circle().fill(guess.color.swatch).frame(width: 28, height: 28)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(guess.color.title) · \(guess.likelihood.rawValue.lowercased())").font(.subheadline.weight(.medium))
-                                Text(guess.reason).font(.footnote).foregroundStyle(.secondary)
+                                Text("\(guess.color.title) · \(guess.likelihood.rawValue.lowercased())").font(.app(.subheadline, .medium))
+                                Text(guess.reason).font(.app(.footnote)).foregroundStyle(.secondary)
                             }
                         }
                     }
                     if forecast.colors.contains(where: { $0.color == .red || $0.color == .black }) {
                         Text("Food and medicine can explain red or black, but so can bleeding. If you aren't sure, contact a doctor.")
-                            .font(.footnote).foregroundStyle(Theme.bad)
+                            .font(.app(.footnote)).foregroundStyle(Theme.bad)
                     }
                 }
             }
@@ -59,14 +59,14 @@ struct ForecastView: View {
             Card {
                 if forecast.residues.isEmpty {
                     Text("Nothing you logged is likely to be visible in the next one.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(forecast.residues) { guess in
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("\(guess.residue.title) · \(guess.likelihood.rawValue.lowercased())").font(.subheadline.weight(.medium))
-                                Text(guess.reason).font(.footnote).foregroundStyle(.secondary)
-                                Text(guess.residue.why).font(.footnote).foregroundStyle(.secondary)
+                                Text("\(guess.residue.title) · \(guess.likelihood.rawValue.lowercased())").font(.app(.subheadline, .medium))
+                                Text(guess.reason).font(.app(.footnote)).foregroundStyle(.secondary)
+                                Text(guess.residue.why).font(.app(.footnote)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -76,9 +76,9 @@ struct ForecastView: View {
             SectionTitle(text: "How this works")
             Card {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(transitText).font(.subheadline)
+                    Text(transitText).font(.app(.subheadline))
                     Text("The size of each food's effect is a cautious setting in the app, not a clinical measurement. Your own logs count for more over time.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                     SourceLinks(ids: ["transit", "bristol", "undigested", "color"])
                 }
             }
@@ -122,7 +122,7 @@ struct ScaleBar: View {
                 Spacer()
                 Text("Liquid")
             }
-            .font(.caption)
+            .font(.app(.caption))
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)

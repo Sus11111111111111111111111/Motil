@@ -2,27 +2,25 @@ import SwiftUI
 
 struct SessionView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
     @State private var confirmCancel = false
 
     var body: some View {
         let profile = store.data.profile
         let start = store.data.activeSession?.start ?? Date()
         ZStack {
-            Color.black.ignoresSafeArea()
             TimelineView(.periodic(from: start, by: 1)) { timeline in
                 let elapsed = max(0, timeline.date.timeIntervalSince(start))
-                SessionFace(elapsed: elapsed, nudge: profile.nudgeMinutes, limit: profile.limitMinutes)
+                SessionFace(elapsed: elapsed, nudge: profile.nudgeMinutes, limit: profile.limitMinutes, dimmed: scheme == .dark)
             }
             VStack {
                 HStack {
-                    Button("Cancel") { confirmCancel = true }
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(minHeight: 44)
+                    Button("Cancel") { confirmCancel = true }.buttonStyle(QuietButtonStyle(onAura: true))
                     Spacer()
                 }
                 Spacer()
                 Button("I'm done") { store.finishSession() }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(onAura: true))
             }
             .padding(24)
         }
@@ -40,6 +38,8 @@ private struct SessionFace: View {
     var elapsed: TimeInterval
     var nudge: Int
     var limit: Int
+    /// Darkens the wash in dark mode, for visits at night.
+    var dimmed: Bool
 
     private enum Stage { case calm, wrapUp, over }
     private var stage: Stage {
@@ -47,11 +47,11 @@ private struct SessionFace: View {
         return elapsed >= Double(nudge * 60) ? .wrapUp : .calm
     }
 
-    private var tint: Color {
+    private var aura: Aura {
         switch stage {
-        case .calm: return Theme.accent
-        case .wrapUp: return Theme.warn
-        case .over: return Theme.bad
+        case .calm: return .teal
+        case .wrapUp: return .ember
+        case .over: return .pink
         }
     }
 
@@ -73,23 +73,18 @@ private struct SessionFace: View {
 
     var body: some View {
         VStack(spacing: 36) {
-            Ring(progress: elapsed / Double(max(1, limit) * 60), tint: tint, lineWidth: 12) {
-                VStack(spacing: 4) {
-                    Text(Format.clock(elapsed))
-                        .font(.system(size: 64, weight: .thin))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                    Text("of \(limit) min").font(.subheadline).foregroundStyle(.secondary)
+            Ring(progress: elapsed / Double(max(1, limit) * 60), tint: Theme.lime, track: .white.opacity(0.22), lineWidth: 8) {
+                VStack(spacing: 16) {
+                    DotNumber(text: Format.clock(elapsed)).frame(maxWidth: 190, maxHeight: 66)
+                    Text("of \(limit) min").font(.app(.headline))
                 }
                 .padding(24)
             }
-            .frame(maxWidth: 270, maxHeight: 270)
+            .frame(maxWidth: 280, maxHeight: 280)
             VStack(spacing: 8) {
-                Text(title).font(.title2.weight(.semibold))
+                Text(title).font(.app(.title2, .medium))
                 Text(message)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                    .font(.app(.body))
                     .multilineTextAlignment(.center)
             }
             .padding(.horizontal, 32)
@@ -97,6 +92,13 @@ private struct SessionFace: View {
         }
         .foregroundStyle(.white)
         .padding(.bottom, 60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            aura.gradient
+                .overlay(Color.black.opacity(dimmed ? 0.45 : 0))
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 0.8), value: stage)
+        }
         .sensoryFeedback(.warning, trigger: stage)
         .accessibilityElement(children: .combine)
     }

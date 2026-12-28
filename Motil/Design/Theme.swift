@@ -13,23 +13,57 @@ extension Color {
 }
 
 enum Theme {
-    static let canvas = Color(light: 0xF3F5F7, dark: 0x0B0D10)
-    static let card = Color(light: 0xFFFFFF, dark: 0x171A1F)
-    static let track = Color(light: 0xE7EBEF, dark: 0x272C33)
-    static let hairline = Color(light: 0xE3E7EB, dark: 0x2A2F36)
+    static let canvas = Color(light: 0xECEEF0, dark: 0x0E0F12)
+    static let card = Color(light: 0xF7F8F9, dark: 0x1A1C20)
+    /// Buttons and fields that sit on a card.
+    static let raised = Color(light: 0xFFFFFF, dark: 0x2A2D33)
+    static let track = Color(light: 0xDFE3E7, dark: 0x32363D)
 
-    static let accent = Color(light: 0x0B7A75, dark: 0x3CC2B8)
-    static let onAccent = Color(light: 0xFFFFFF, dark: 0x06201E)
+    static let ink = Color(light: 0x1A1D21, dark: 0xF4F5F6)
+    static let muted = Color(light: 0x656C78, dark: 0xA2A8B2)
+    /// The near-black pill of the main action, and the text on it.
+    static let action = Color(light: 0x16181C, dark: 0xF4F5F6)
+    static let onAction = Color(light: 0xFFFFFF, dark: 0x16181C)
+
+    /// The highlight. Always a fill with `onLime` text on it, never a text color.
+    static let lime = Color(light: 0xDCF72B, dark: 0xDCF72B)
+    static let onLime = Color(light: 0x1A1D21, dark: 0x1A1D21)
+
+    static let accent = Color(light: 0x23802E, dark: 0x6FD35F)
     static let blue = Color(light: 0x2F6FDE, dark: 0x6C9DF5)
     static let violet = Color(light: 0x7A56D8, dark: 0xA48BF0)
 
     // Status colors. Always paired with an icon or a label.
-    static let good = Color(light: 0x1B8A5A, dark: 0x45C98C)
-    static let warn = Color(light: 0xB86A00, dark: 0xF2AE49)
-    static let bad = Color(light: 0xC9333A, dark: 0xFF7A7D)
+    static let good = accent
+    static let warn = Color(light: 0xA8520F, dark: 0xF2AE49)
+    static let bad = Color(light: 0xC4233F, dark: 0xFF7D8E)
+    static let warnFill = Color(light: 0xFCEBD9, dark: 0x42331F)
+    static let badFill = Color(light: 0xFDE3E7, dark: 0x45232B)
 
-    static let corner: CGFloat = 22
+    static let corner: CGFloat = 30
     static let gap: CGFloat = 14
+}
+
+/// The soft color washes behind the most important card of a screen.
+/// The design's own stops are paler. These are deepened so the text on them stays readable.
+enum Aura {
+    case teal, green, ember, pink, amber
+
+    private var stops: [Gradient.Stop] {
+        func stop(_ hex: UInt32, _ at: CGFloat) -> Gradient.Stop { .init(color: Color(light: hex, dark: hex), location: at) }
+        switch self {
+        case .teal: return [stop(0x8FB3C4, 0), stop(0x4A8494, 0.32), stop(0x2F6570, 0.85)]
+        case .green: return [stop(0xE5B882, 0), stop(0x4C9A3F, 0.30), stop(0x23802E, 0.75), stop(0x3A7F50, 1)]
+        case .ember: return [stop(0xC08A72, 0), stop(0xC4623A, 0.22), stop(0xB4552B, 0.45), stop(0x5C758A, 0.85), stop(0x4F687D, 1)]
+        case .pink: return [stop(0xE88AAA, 0), stop(0xD6477B, 0.22), stop(0xC92862, 0.55), stop(0xB51F55, 1)]
+        case .amber: return [stop(0xC7CCCC, 0), stop(0xD6A66B, 0.38), stop(0xDBB829, 0.85)]
+        }
+    }
+
+    /// The palest stop sits in the top trailing corner, away from the text.
+    var gradient: LinearGradient { LinearGradient(stops: stops, startPoint: .topTrailing, endPoint: .bottomLeading) }
+
+    var ink: Color { self == .amber ? Theme.onLime : .white }
 }
 
 extension StoolColor {
@@ -48,11 +82,11 @@ extension StoolColor {
 }
 
 extension StrainEstimate.Level {
-    var tint: Color {
+    var tone: Badge.Tone {
         switch self {
-        case .low: return Theme.good
-        case .moderate: return Theme.warn
-        case .high: return Theme.bad
+        case .low: return .lime
+        case .moderate: return .warn
+        case .high: return .bad
         }
     }
     var symbol: String {
@@ -65,10 +99,10 @@ extension StrainEstimate.Level {
 }
 
 extension HealthAlert.Level {
-    var tint: Color {
+    var tone: Badge.Tone {
         switch self {
-        case .advice: return Theme.warn
-        case .urgent, .emergency: return Theme.bad
+        case .advice: return .warn
+        case .urgent, .emergency: return .bad
         }
     }
     var symbol: String {

@@ -35,6 +35,7 @@ struct OnboardingView: View {
             .buttonStyle(PrimaryButtonStyle())
             .padding(24)
         }
+        .foregroundStyle(Theme.ink, Theme.muted)
         .background(Theme.canvas.ignoresSafeArea())
         #if DEBUG
         .onAppear {
@@ -78,18 +79,18 @@ struct OnboardingView: View {
 
     private func heading(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.largeTitle.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.app(.largeTitle, .regular)).accessibilityAddTraits(.isHeader)
             Text(detail).foregroundStyle(.secondary)
         }
     }
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 28) {
-            StoolArt(form: .smooth).frame(height: 170).padding(.top, 40)
+            AuraCard(aura: .amber, padding: 36) { StoolArt(form: .smooth).frame(height: 170) }.padding(.top, 16)
             heading("Know your gut", "Motil tracks what goes in, what comes out, and how it feels, so you can spot what helps.")
             BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "Support while you heal"], symbol: "checkmark", tint: Theme.accent)
             Text("Motil gives general information for adults. It doesn't diagnose or replace medical care. In an emergency, call your local emergency number.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.app(.footnote)).foregroundStyle(.secondary)
         }
     }
 
@@ -115,7 +116,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             heading("Dealing with anything?", "Pick what a clinician has told you, or what you're treating now. You'll get a plan for each. Skip this if none fit.")
             ForEach(ConditionInfo.Group.allCases) { group in
-                Text(group.rawValue).font(.headline)
+                Text(group.rawValue).font(.app(.headline))
                 FlowLayout {
                     ForEach(ConditionLibrary.all.filter { $0.group == group && isShown($0) }) { info in
                         Chip(title: info.name, selected: picked.contains(info.id)) {
@@ -127,7 +128,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            Text("Start dates are set to today. You can change them, and add other conditions, in Care.").font(.footnote).foregroundStyle(.secondary)
+            Text("Start dates are set to today. You can change them, and add other conditions, in Care.").font(.app(.footnote)).foregroundStyle(.secondary)
         }
     }
 
@@ -138,7 +139,7 @@ struct OnboardingView: View {
             if !suggested.isEmpty { medicineGroup("Often used for what you picked") { suggested.contains($0.id) } }
             medicineGroup("Creams and antiseptics") { MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
             medicineGroup("Medicines you take") { !MedicationLibrary.topical.contains($0.id) && !suggested.contains($0.id) }
-            Text("Something else").font(.headline)
+            Text("Something else").font(.app(.headline))
             Card {
                 HStack {
                     TextField("Name on the label", text: $newMed).submitLabel(.done).onSubmit(addOther).frame(minHeight: 44)
@@ -151,14 +152,14 @@ struct OnboardingView: View {
                 }
             }
             Text("This only records what you already use. It isn't a suggestion to start anything. Add directions, start dates and reminders in Care.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.app(.footnote)).foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder private func medicineGroup(_ title: String, _ include: (MedicationInfo) -> Bool) -> some View {
         let list = MedicationLibrary.all.filter(include)
         if !list.isEmpty {
-            Text(title).font(.headline)
+            Text(title).font(.app(.headline))
             FlowLayout {
                 ForEach(list) { info in
                     Chip(title: info.name, selected: pickedMeds.contains(info.id)) {
@@ -181,8 +182,8 @@ struct OnboardingView: View {
             heading("Two helpful extras", "Both are optional, and you can change them later.")
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Notifications", systemImage: "bell.fill").font(.headline)
-                    Text("Needed for timer alerts while your phone is locked, medicine reminders and your daily check-in.").font(.subheadline).foregroundStyle(.secondary)
+                    Label("Notifications", systemImage: "bell.fill").font(.app(.headline))
+                    Text("Needed for timer alerts while your phone is locked, medicine reminders and your daily check-in.").font(.app(.subheadline)).foregroundStyle(.secondary)
                     Button(notificationsOn ? "Allowed" : "Allow notifications") {
                         Task { notificationsOn = await store.notifications.requestPermission() }
                     }
@@ -192,9 +193,9 @@ struct OnboardingView: View {
             }
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Apple Health", systemImage: "heart.fill").font(.headline)
+                    Label("Apple Health", systemImage: "heart.fill").font(.app(.headline))
                     if HealthService.isAllowedBySigning {
-                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.app(.subheadline)).foregroundStyle(.secondary)
                         Button(profile.healthOn ? "Connected" : "Connect") {
                             Task {
                                 healthProblem = await store.health.requestAccess()
@@ -203,9 +204,9 @@ struct OnboardingView: View {
                         }
                         .buttonStyle(QuietButtonStyle())
                         .disabled(profile.healthOn)
-                        if let healthProblem { Text(healthProblem).font(.subheadline) }
+                        if let healthProblem { Text(healthProblem).font(.app(.subheadline)) }
                     } else {
-                        Text(HealthService.signingProblem).font(.subheadline).foregroundStyle(.secondary)
+                        Text(HealthService.signingProblem).font(.app(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
             }

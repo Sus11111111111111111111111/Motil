@@ -25,17 +25,17 @@ struct FoodView: View {
     private var fiberCard: some View {
         let fiber = store.data.fiber(on: Date())
         let goal = store.data.profile.fiberGoal
-        return Card(padding: 20) {
+        return AuraCard(aura: .green) {
             HStack(spacing: 20) {
-                Ring(progress: fiber / goal, tint: Theme.good) {
-                    Image(systemName: "leaf.fill").font(.title2).foregroundStyle(Theme.good)
+                Ring(progress: fiber / goal, tint: Theme.lime, track: .white.opacity(0.28)) {
+                    Image(systemName: "leaf").font(.app(.title2))
                 }
                 .frame(width: 96, height: 96)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Fiber today").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    Text("Fiber today").font(.app(.headline))
                     BigNumber(value: Format.number(fiber), unit: "of \(Int(goal)) g")
                     Text(fiber >= goal ? "Goal reached. Nice work." : "About \(Format.number(goal - fiber)) g to go")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -47,9 +47,9 @@ struct FoodView: View {
         return Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label("Water", systemImage: "drop.fill").font(.footnote.weight(.medium)).foregroundStyle(Theme.blue)
+                    Label { Text("Water") } icon: { Image(systemName: "drop").foregroundStyle(Theme.blue) }.font(.app(.headline))
                     Spacer()
-                    Text("\(Format.number(water / 1000)) of \(Format.number(goal / 1000)) L").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(Format.number(water / 1000)) of \(Format.number(goal / 1000)) L").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 Bar(progress: water / goal, tint: Theme.blue)
                 HStack(spacing: 10) {
@@ -70,8 +70,8 @@ struct FoodView: View {
         if entries.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("What did you eat?").font(.headline)
-                    Text("Meals from the last three days shape your forecast.").font(.subheadline).foregroundStyle(.secondary)
+                    Text("What did you eat?").font(.app(.headline))
+                    Text("Meals from the last three days shape your forecast.").font(.app(.subheadline)).foregroundStyle(.secondary)
                     Button("Add food") { adding = true }.buttonStyle(QuietButtonStyle())
                 }
             }
@@ -105,12 +105,12 @@ private struct FoodRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(food?.name ?? "Removed food").font(.subheadline.weight(.medium))
+                Text(food?.name ?? "Removed food").font(.app(.subheadline, .medium))
                 Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(Format.number(entry.servings)) × \(food?.serving ?? "serving")")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.app(.footnote)).foregroundStyle(.secondary)
             }
             Spacer()
-            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.app(.subheadline)).foregroundStyle(.secondary).monospacedDigit()
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             } label: {
@@ -155,6 +155,7 @@ struct AddFoodView: View {
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search foods")
+            .appForm()
             .navigationTitle("Add food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -177,11 +178,11 @@ struct AddFoodView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.name).foregroundStyle(Color.primary)
-                    Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let count = added[food.id] {
-                    Label("\(Int(count)) added", systemImage: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.good)
+                    Label("\(Int(count)) added", systemImage: "checkmark").font(.app(.footnote, .semibold)).foregroundStyle(Theme.good)
                 } else {
                     Image(systemName: "plus.circle").foregroundStyle(Theme.accent)
                 }
@@ -223,6 +224,7 @@ struct CreateFoodView: View {
                     }
                 }
             }
+            .appForm()
             .navigationTitle("New food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

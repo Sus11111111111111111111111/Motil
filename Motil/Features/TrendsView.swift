@@ -29,7 +29,7 @@ struct TrendsView: View {
                         HStack {
                             Label("All logs", systemImage: "list.bullet")
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -87,7 +87,7 @@ struct TrendsView: View {
                     RuleMark(y: .value("Goal", store.data.profile.fiberGoal))
                         .foregroundStyle(Color.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1))
-                        .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.caption2).foregroundStyle(.secondary) }
+                        .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.app(.caption2)).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -99,28 +99,28 @@ struct TrendsView: View {
         Card {
             if found.isEmpty {
                 Text("Nothing stands out yet. Patterns need at least 10 movements and 4 meals with the same food.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.app(.subheadline)).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Array(found)) { pattern in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(pattern.name).font(.subheadline.weight(.medium))
-                                Text("After \(pattern.meals) meals").font(.footnote).foregroundStyle(.secondary)
+                                Text(pattern.name).font(.app(.subheadline, .medium))
+                                Text("After \(pattern.meals) meals").font(.app(.footnote)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Label("\(Format.number(abs(pattern.difference))) types \(pattern.difference > 0 ? "looser" : "firmer")",
                                   systemImage: pattern.difference > 0 ? "arrow.right" : "arrow.left")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.app(.subheadline)).foregroundStyle(.secondary)
                         }
                     }
-                    Text("These happened together. That doesn't prove the food was the cause.").font(.footnote).foregroundStyle(.secondary)
+                    Text("These happened together. That doesn't prove the food was the cause.").font(.app(.footnote)).foregroundStyle(.secondary)
                 }
             }
         }
         let accuracy = Insights.forecastAccuracy(store.data)
         if accuracy.total >= 5 {
-            Text("Forecasts landed within one type \(accuracy.hits) of \(accuracy.total) times.").font(.footnote).foregroundStyle(.secondary)
+            Text("Forecasts landed within one type \(accuracy.hits) of \(accuracy.total) times.").font(.app(.footnote)).foregroundStyle(.secondary)
         }
     }
 }
@@ -136,9 +136,9 @@ struct ChartCard<Plot: View>: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    Text(title).font(.app(.headline))
                     BigNumber(value: value, unit: unit, size: 34)
-                    Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                    Text(summary).font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 plot.frame(height: 170)
             }
@@ -171,7 +171,7 @@ private struct FormChart: View {
                   summary: selected.map { "\($0.form.title), \($0.date.formatted(date: .abbreviated, time: .shortened))" } ?? summary) {
             Chart {
                 RectangleMark(yStart: .value("Low", 2.5), yEnd: .value("High", 4.5))
-                    .foregroundStyle(Theme.accent.opacity(0.10))
+                    .foregroundStyle(Theme.lime.opacity(0.28))
                 ForEach(logs) { log in
                     LineMark(x: .value("Date", log.date), y: .value("Type", log.form.rawValue))
                         .foregroundStyle(Theme.accent.opacity(0.35))
@@ -246,12 +246,17 @@ private struct MetricChart: View {
                             .foregroundStyle(Theme.accent.opacity(selected == nil || selected?.id == log.id ? 1 : 0.4))
                             .cornerRadius(3)
                     } else {
+                        AreaMark(x: .value("Date", log.date), y: .value(title, value(log)))
+                            .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.22), Theme.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Date", log.date), y: .value(title, value(log)))
                             .foregroundStyle(Theme.accent)
                             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                     }
                 }
                 if !bars, let last = selected ?? logs.last {
+                    PointMark(x: .value("Date", last.date), y: .value(title, value(last)))
+                        .foregroundStyle(Theme.lime.opacity(0.7))
+                        .symbolSize(380)
                     PointMark(x: .value("Date", last.date), y: .value(title, value(last)))
                         .foregroundStyle(Theme.accent)
                         .symbolSize(80)
@@ -260,7 +265,7 @@ private struct MetricChart: View {
                     RuleMark(y: .value("Limit", reference))
                         .foregroundStyle(Color.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1))
-                        .annotation(position: .top, alignment: .trailing) { Text(referenceLabel).font(.caption2).foregroundStyle(.secondary) }
+                        .annotation(position: .top, alignment: .trailing) { Text(referenceLabel).font(.app(.caption2)).foregroundStyle(.secondary) }
                 }
             }
             .chartXScale(domain: dateDomain(days))
@@ -312,14 +317,14 @@ private struct ColorMix: View {
         let rows = StoolColor.allCases.filter { counts[$0] != nil }.sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
         Card {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Color").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                Text("Color").font(.app(.headline))
                 ForEach(rows) { color in
                     let count = counts[color] ?? 0
                     HStack(spacing: 12) {
                         Circle().fill(color.swatch).frame(width: 20, height: 20)
-                        Text(color.title).font(.subheadline).frame(width: 100, alignment: .leading)
+                        Text(color.title).font(.app(.subheadline)).frame(width: 100, alignment: .leading)
                         Bar(progress: Double(count) / Double(logs.count), tint: Theme.accent)
-                        Text("\(count)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                        Text("\(count)").font(.app(.subheadline)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }

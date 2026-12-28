@@ -12,6 +12,26 @@ struct Card<Content: View>: View {
     }
 }
 
+/// A card with a color wash. Use at most one or two per screen.
+struct AuraCard<Content: View>: View {
+    var aura: Aura
+    var padding: CGFloat = 22
+    @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        content
+            .foregroundStyle(aura.ink, aura.ink.opacity(0.88))
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                aura.gradient
+                    .overlay(Color.black.opacity(scheme == .dark && aura != .amber ? 0.22 : 0))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            }
+    }
+}
+
 /// A scrolling page on the soft gray canvas, used by every main screen.
 struct Page<Content: View>: View {
     @ViewBuilder var content: Content
@@ -21,6 +41,7 @@ struct Page<Content: View>: View {
             VStack(alignment: .leading, spacing: Theme.gap) { content }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
+                .foregroundStyle(Theme.ink, Theme.muted)
         }
         .background(Theme.canvas.ignoresSafeArea())
     }
@@ -30,8 +51,9 @@ struct SectionTitle: View {
     var text: String
     var body: some View {
         Text(text)
-            .font(.title3.weight(.semibold))
-            .padding(.top, 10)
+            .font(.app(.title2))
+            .tracking(-0.3)
+            .padding(.top, 14)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -47,10 +69,10 @@ struct BigNumber: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
-                .font(.system(size: size * min(scale, 1.4), weight: .light))
-                .monospacedDigit()
+                .font(.custom(Typeface.name(.light), fixedSize: size * min(scale, 1.4)))
+                .tracking(-0.5)
             if !unit.isEmpty {
-                Text(unit).font(.subheadline).foregroundStyle(.secondary)
+                Text(unit).font(.app(.subheadline)).foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
@@ -62,12 +84,13 @@ struct BigNumber: View {
 struct Ring<Center: View>: View {
     var progress: Double
     var tint: Color
+    var track: Color = Theme.track
     var lineWidth: CGFloat = 10
     @ViewBuilder var center: Center
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.track, lineWidth: lineWidth)
+            Circle().stroke(track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(1, max(0, progress)))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -83,10 +106,11 @@ struct Ring<Center: View>: View {
 struct Bar: View {
     var progress: Double
     var tint: Color
+    var track: Color = Theme.track
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.track)
+                Capsule().fill(track)
                 Capsule().fill(tint).frame(width: geo.size.width * min(1, max(0, progress)))
             }
         }
@@ -108,12 +132,12 @@ struct Tile: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: symbol).foregroundStyle(tint)
-                    Text(title).foregroundStyle(.secondary)
+                    Text(title).lineLimit(1).minimumScaleFactor(0.8)
                 }
-                .font(.footnote.weight(.medium))
+                .font(.app(.subheadline, .medium))
                 BigNumber(value: value, unit: unit, size: 32)
                 Text(note.isEmpty ? " " : note)
-                    .font(.footnote)
+                    .font(.app(.footnote))
                     .foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true)
             }
@@ -123,49 +147,89 @@ struct Tile: View {
 }
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// White with dark text, for use on a color wash.
+    var onAura = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .foregroundStyle(Theme.onAccent)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Theme.accent, in: Capsule())
+            .font(.app(.headline))
+            .foregroundStyle(onAura ? Theme.onLime : Theme.onAction)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(onAura ? Color.white : Theme.action, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
 struct QuietButtonStyle: ButtonStyle {
+    var onAura = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
-            .padding(.horizontal, 16)
+            .font(.app(.subheadline, .medium))
+            .foregroundStyle(onAura ? Color.white : Theme.ink)
+            .padding(.horizontal, 18)
             .frame(minHeight: 44)
-            .background(Theme.accent.opacity(0.12), in: Capsule())
+            .background(onAura ? Color.white.opacity(0.16) : Theme.raised, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// A small status pill.
+struct Badge: View {
+    enum Tone { case lime, warn, bad }
+    var text: String
+    var symbol: String
+    var tone: Tone
+
+    private var colors: (text: Color, fill: Color) {
+        switch tone {
+        case .lime: return (Theme.onLime, Theme.lime)
+        case .warn: return (Theme.warn, Theme.warnFill)
+        case .bad: return (Theme.bad, Theme.badFill)
+        }
+    }
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.app(.footnote, .semibold))
+            .foregroundStyle(colors.text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(colors.fill, in: Capsule())
     }
 }
 
 struct Chip: View {
     var title: String
     var selected: Bool
-    var tint: Color = Theme.accent
+    /// Marks an answer that needs attention, such as blood.
+    var alarming = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if selected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                if selected { Image(systemName: "checkmark").font(.app(.caption, .semibold)) }
                 Text(title)
             }
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 40)
-            .foregroundStyle(selected ? tint : Color.primary)
-            .background(selected ? tint.opacity(0.14) : Theme.canvas, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? tint : Theme.hairline))
+            .font(.app(.subheadline, .medium))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 42)
+            .foregroundStyle(selected ? (alarming ? Theme.bad : Theme.onLime) : Theme.ink)
+            .background(selected ? (alarming ? Theme.badFill : Theme.lime) : Theme.raised, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// Puts system lists and forms on the same canvas, in the same type.
+    func appForm() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.canvas.ignoresSafeArea())
+            .font(.app(.body))
+            .tint(Theme.accent)
     }
 }
 
@@ -222,26 +286,22 @@ struct AlertCard: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label(alert.level.label, systemImage: alert.level.symbol)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(alert.level.tint)
+                    Badge(text: alert.level.label, symbol: alert.level.symbol, tone: alert.level.tone)
                     Spacer()
                     if let dismiss {
                         Button(action: dismiss) {
                             Image(systemName: "xmark")
-                                .font(.footnote.weight(.semibold))
+                                .font(.app(.footnote, .semibold))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 44, height: 32)
                         }
                         .accessibilityLabel("Dismiss")
                     }
                 }
-                Text(alert.title).font(.headline)
-                Text(alert.body).font(.subheadline).foregroundStyle(.secondary)
+                Text(alert.title).font(.app(.headline))
+                Text(alert.body).font(.app(.subheadline)).foregroundStyle(.secondary)
             }
         }
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-            .strokeBorder(alert.level.tint.opacity(0.5)))
     }
 }
 
@@ -254,11 +314,11 @@ struct SourceLinks: View {
                     Link(destination: url) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(source.title).font(.subheadline).multilineTextAlignment(.leading)
-                                Text(source.publisher).font(.caption).foregroundStyle(.secondary)
+                                Text(source.title).font(.app(.subheadline)).multilineTextAlignment(.leading)
+                                Text(source.publisher).font(.app(.caption)).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                            Image(systemName: "arrow.up.right").font(.app(.caption)).foregroundStyle(.secondary)
                         }
                         .foregroundStyle(Color.primary)
                     }
@@ -276,8 +336,8 @@ struct BulletList: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(items, id: \.self) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbol).font(.footnote).foregroundStyle(tint)
-                    Text(item).font(.subheadline)
+                    Image(systemName: symbol).font(.app(.footnote)).foregroundStyle(tint)
+                    Text(item).font(.app(.subheadline))
                 }
             }
         }

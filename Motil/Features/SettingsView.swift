@@ -75,6 +75,7 @@ struct SettingsView: View {
                     Text("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")
                 }
             }
+            .appForm()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

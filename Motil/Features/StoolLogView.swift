@@ -54,7 +54,7 @@ struct StoolLogView: View {
     private var outcome: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Did anything come out?").font(.headline)
+                Text("Did anything come out?").font(.app(.headline))
                 Picker("Did anything come out?", selection: $log.passed) {
                     Text("Yes").tag(true)
                     Text("Nothing").tag(false)
@@ -75,18 +75,19 @@ struct StoolLogView: View {
                     .frame(height: 140)
                     .animation(.easeInOut(duration: 0.2), value: log.form)
                 VStack(spacing: 4) {
-                    Text(log.form.title).font(.title2.weight(.semibold))
-                    Text(log.form.detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Text("Bristol type \(log.form.rawValue)").font(.caption).foregroundStyle(.secondary)
+                    Text(log.form.title).font(.app(.title2, .medium))
+                    Text(log.form.detail).font(.app(.subheadline)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("Bristol type \(log.form.rawValue)").font(.app(.caption)).foregroundStyle(.secondary)
                 }
                 Slider(value: formValue, in: 1...7, step: 1) { Text("Stool form") }
+                    .tint(Theme.accent)
                     .accessibilityValue("Type \(log.form.rawValue), \(log.form.title)")
                 HStack {
                     Text("Solid")
                     Spacer()
                     Text("Liquid")
                 }
-                .font(.footnote)
+                .font(.app(.footnote))
                 .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
@@ -98,7 +99,7 @@ struct StoolLogView: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Color").font(.headline)
+                    Text("Color").font(.app(.headline))
                     Spacer()
                     Text(log.color.title).foregroundStyle(.secondary)
                 }
@@ -109,14 +110,14 @@ struct StoolLogView: View {
                                 .fill(color.swatch)
                                 .frame(width: 44, height: 44)
                                 .padding(5)
-                                .overlay(Circle().strokeBorder(log.color == color ? Theme.accent : Color.clear, lineWidth: 3))
+                                .overlay(Circle().strokeBorder(log.color == color ? Theme.ink : Color.clear, lineWidth: 2.5))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(color.title)
                         .accessibilityAddTraits(log.color == color ? .isSelected : [])
                     }
                 }
-                Text(log.color.meaning).font(.footnote).foregroundStyle(.secondary)
+                Text(log.color.meaning).font(.app(.footnote)).foregroundStyle(.secondary)
             }
         }
     }
@@ -135,11 +136,10 @@ struct StoolLogView: View {
     private var bleedingCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Any blood?").font(.headline)
+                Text("Any blood?").font(.app(.headline))
                 FlowLayout {
                     ForEach(Bleeding.allCases) { option in
-                        Chip(title: option.title, selected: log.bleeding == option,
-                             tint: option == .none ? Theme.accent : Theme.bad) { log.bleeding = option }
+                        Chip(title: option.title, selected: log.bleeding == option, alarming: option != .none) { log.bleeding = option }
                     }
                 }
             }
@@ -152,9 +152,9 @@ struct StoolLogView: View {
             : expected + log.residues.filter { !expected.contains($0) }
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Undigested food").font(.headline)
+                Text("Undigested food").font(.app(.headline))
                 Text(expected.isEmpty ? "Did you see or feel any pieces of food?" : "Based on your meals, you might notice these.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.app(.subheadline)).foregroundStyle(.secondary)
                 FlowLayout {
                     ForEach(shown) { residue in
                         Chip(title: residue.title, selected: log.residues.contains(residue)) { toggle(residue) }
@@ -176,19 +176,19 @@ struct StoolLogView: View {
     private var extrasCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Anything else?").font(.headline)
+                Text("Anything else?").font(.app(.headline))
                 FlowLayout {
                     Chip(title: "Urgent", selected: log.urgent) { log.urgent.toggle() }
                     if log.passed { Chip(title: "Mucus", selected: log.mucus) { log.mucus.toggle() } }
                     Chip(title: "Not fully empty", selected: log.incomplete) { log.incomplete.toggle() }
                     ForEach(WarningSign.allCases) { sign in
-                        Chip(title: sign.title, selected: log.warningSigns.contains(sign), tint: Theme.bad) { toggle(sign) }
+                        Chip(title: sign.title, selected: log.warningSigns.contains(sign), alarming: true) { toggle(sign) }
                     }
                 }
                 TextField("Add a note", text: $log.note, axis: .vertical)
                     .lineLimit(1...4)
                     .padding(12)
-                    .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
     }
@@ -225,18 +225,19 @@ struct ScaleSlider: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title).font(.headline)
+                Text(title).font(.app(.headline))
                 Spacer()
-                Text("\(value)").font(.title3.weight(.medium)).monospacedDigit()
+                Text("\(value)").font(.app(.title3, .medium)).monospacedDigit()
             }
             Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...10, step: 1) { Text(title) }
+                .tint(Theme.accent)
                 .accessibilityValue("\(value) out of 10")
             HStack {
                 Text(low)
                 Spacer()
                 Text(high)
             }
-            .font(.footnote)
+            .font(.app(.footnote))
             .foregroundStyle(.secondary)
         }
     }

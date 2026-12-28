@@ -9,7 +9,7 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "screen") {
-        case "medicines": OnboardingView()
+        case "medicines", "welcome": OnboardingView()
         case "settings": SettingsView()
         case "condition":
             if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
@@ -65,6 +65,8 @@ struct RootView: View {
     private func openDebugScreen() {
         switch UserDefaults.standard.string(forKey: "screen") {
         case "session": store.startSession()
+        case "wrapup": store.startSession(at: Date(timeIntervalSinceNow: -6 * 60 - 42))
+        case "over": store.startSession(at: Date(timeIntervalSinceNow: -12 * 60 - 8))
         case "log": store.newManualLog()
         case "result": if let last = store.data.movements.last { store.flow = .result(last.id) }
         default: break

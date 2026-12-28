@@ -65,8 +65,8 @@ final class AppStore {
 
     // MARK: Session
 
-    func startSession() {
-        change { $0.activeSession = ActiveSession(start: Date()) }
+    func startSession(at start: Date = Date()) {
+        change { $0.activeSession = ActiveSession(start: start) }
         flow = .session
         guard storage != nil else { return } // Sample mode never asks for permission.
         let profile = data.profile
