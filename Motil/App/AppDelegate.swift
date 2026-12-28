@@ -6,6 +6,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         if Self.canStartFirebase { FirebaseApp.configure() }
+        AppLock.shared.start()
         return true
     }
 

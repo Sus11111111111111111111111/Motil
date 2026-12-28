@@ -145,7 +145,7 @@ enum Legal {
             tr("Copies on your own devices, in your Apple backups or in files you exported stay until you delete them."),
         ]),
         Section(title: tr("How it's protected"), text: [
-            tr("Data is encrypted on its way and in Google's storage, and the file on your device is protected by iOS. No system is perfectly safe, so use a strong password that you use nowhere else."),
+            tr("Data is encrypted on its way and in Google's storage. The file on your device can't be read while the device is locked, and you can add a Face ID or passcode lock in Settings. No system is perfectly safe, so use a strong password that you use nowhere else."),
         ]),
         Section(title: tr("If data leaks"), text: [
             tr("If a leak could harm you, we tell the Saudi Data and AI Authority within 72 hours of learning about it, and we tell you without undue delay what happened and what you can do."),

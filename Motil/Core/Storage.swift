@@ -32,10 +32,19 @@ struct Storage {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let raw = try Self.encoder.encode(data)
         #if os(iOS)
-        try raw.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Unreadable while the device is locked.
+        try raw.write(to: url, options: [.atomic, .completeFileProtection])
         #else
         try raw.write(to: url, options: .atomic)
         #endif
+    }
+
+    /// Files that couldn't be read were kept. Once someone erases their data, those have to go too.
+    func removeBackups() {
+        let folder = url.deletingLastPathComponent()
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix("data-unreadable-") {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
     }
 
     private static let encoder: JSONEncoder = {

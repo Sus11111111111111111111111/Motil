@@ -60,6 +60,11 @@ enum Export {
     static var fileURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Motil logs.csv") }
     static var copyURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Motil copy.json") }
 
+    /// The files are only there while they can be shared, not for longer.
+    static func clean() {
+        for url in [fileURL, copyURL] { try? FileManager.default.removeItem(at: url) }
+    }
+
     /// Everything Motil keeps about someone, in a form that other software can read.
     static func copy(_ data: AppData) throws -> Data {
         let e = JSONEncoder()

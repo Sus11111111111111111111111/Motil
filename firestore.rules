@@ -3,7 +3,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Each person can reach only their own records. Everything else stays closed.
     match /users/{user}/records/{record} {
-      allow read, write: if request.auth != null && request.auth.uid == user;
+      function isMine() {
+        return request.auth != null && request.auth.uid == user;
+      }
+      // Only the shape the app itself writes, so nothing else can be hidden here or pile up.
+      function isRecord(data) {
+        return data.keys().hasOnly(['json', 'deleted', 'updated'])
+          && data.updated == request.time
+          && ((data.keys().hasAll(['json']) && !data.keys().hasAny(['deleted']) && data.json is string && data.json.size() <= 100000)
+            || (!data.keys().hasAny(['json']) && data.deleted == true));
+      }
+      allow read, delete: if isMine();
+      allow create, update: if isMine() && record.size() <= 400 && isRecord(request.resource.data);
     }
   }
 }

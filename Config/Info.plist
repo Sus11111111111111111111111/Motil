@@ -15,6 +15,8 @@
 	<false/>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Motil can ring an alarm when you reach your time limit, even in silent mode. It's off unless you turn it on.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Motil can use Face ID to keep your logs private. It's off unless you turn it on.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Outfit-Light.ttf</string>

@@ -33,7 +33,7 @@ struct LoginView: View {
                         .submitLabel(.go)
                         .onSubmit { submit() }
                     if mode == .create {
-                        Text(tr("At least \(CloudSync.shortestPassword) characters.")).font(.app(.footnote)).foregroundStyle(.muted)
+                        Text(tr("At least \(Passwords.shortest) characters.")).font(.app(.footnote)).foregroundStyle(.muted)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
                     }
                 }

@@ -26,7 +26,6 @@ final class CloudSync {
     /// Why the sign-in page is back, if it wasn't the person's own choice.
     private(set) var signedOutNote: String?
 
-    static let shortestPassword = 8
     /// Change this whenever the logs move to another online database.
     private static let home = "dammam"
 
@@ -90,7 +89,12 @@ final class CloudSync {
     }
 
     func createAccount(email: String, password: String) async -> String? {
-        if password.count < Self.shortestPassword { return tr("Choose a password of at least \(Self.shortestPassword) characters.") }
+        switch Passwords.weakness(password, email: email.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        case .short: return tr("Choose a password of at least \(Passwords.shortest) characters.")
+        case .common: return tr("This password is too easy to guess. Try three or four words that don't belong together.")
+        case .likeEmail: return tr("Don't use your email in your password. It's one of the first things people try.")
+        case nil: break
+        }
         return await enter(email, password) {
             let result = try await Auth.auth().createUser(withEmail: $0, password: $1)
             // A wrong address would make it impossible to reset the password later, so this asks to confirm it.
@@ -448,7 +452,7 @@ final class CloudSync {
 
     private func save() {
         guard let state, let raw = try? JSONEncoder().encode(state) else { return }
-        try? raw.write(to: Self.url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? raw.write(to: Self.url, options: [.atomic, .completeFileProtection])
     }
 
     private func forget() {

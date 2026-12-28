@@ -26,6 +26,7 @@ final class AppStore {
 
     init(storage: Storage? = .standard) {
         self.storage = storage
+        Export.clean()
         load()
         cloud.read = { [weak self] in self.flatMap { $0.canSave ? $0.data : nil } }
         cloud.write = { [weak self] in self?.receive($0) ?? false }
@@ -331,7 +332,8 @@ final class AppStore {
             if keepingAgreement { data.consents = consents }
         }
         healthDays = []
-        for url in [Export.fileURL, Export.copyURL] { try? FileManager.default.removeItem(at: url) }
+        Export.clean()
+        storage?.removeBackups()
         notifications.endSession()
         flow = nil
         Task { await notifications.refresh(data) }

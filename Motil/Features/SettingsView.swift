@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var deletingAccount = false
     @State private var copyURL: URL?
     @State private var statistics = UsageStatistics.isOn
+    @State private var lockProblem: String?
     @State private var confirmReset = false
     @State private var confirmSignOut = false
     @State private var editingBaby: Baby?
@@ -40,6 +41,9 @@ struct SettingsView: View {
                     }
                 }
                 if store.data.profile.onboarded { healthSection }
+                RowGroup(tr("Privacy lock"), note: lockProblem ?? tr("Asks for Face ID, Touch ID or your passcode every time Motil opens. Only for this device.")) {
+                    SwitchRow(tr("Lock Motil"), isOn: Binding(get: { AppLock.shared.isOn }, set: { on in Task { lockProblem = await AppLock.shared.set(on) } }))
+                }
                 RowGroup(tr("Your data"), note: privacyNote) {
                     if let exportURL {
                         share(exportURL, tr("Export logs (CSV)"))
@@ -92,6 +96,7 @@ struct SettingsView: View {
                 makeExport()
             }
         }
+        .onDisappear { Export.clean() }
         .dialog(tr("Erase everything?"), isPresented: $confirmErase, message: store.cloud.isSignedIn
                 ? tr("This deletes every log, medicine and setting here, online and on your other devices. It can't be undone.")
                 : tr("This deletes every log, medicine and setting. It can't be undone."), actions: [

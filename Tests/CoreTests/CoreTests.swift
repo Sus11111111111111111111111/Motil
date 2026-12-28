@@ -641,6 +641,37 @@ final class DatabaseMoveTests: XCTestCase {
     }
 }
 
+final class SafetyTests: XCTestCase {
+    func testWeakPasswordsAreRefused() {
+        for (password, reason) in [("short1!", Passwords.Weakness.short), ("1234567890", .common), ("abcdefghijkl", .common), ("aaaaaaaaaaaa", .common), ("Password2026", .common), ("qwertyuiop", .common), ("sam.jones2026", .likeEmail)] {
+            XCTAssertEqual(Passwords.weakness(password, email: "Sam.Jones@example.com"), reason, password)
+        }
+        for password in ["camel lamp seven river", "Tq8#vLm2!zRw", "كلمة سر طويلة جدا"] { XCTAssertNil(Passwords.weakness(password, email: "sam@example.com"), password) }
+    }
+
+    func testErasingAlsoRemovesUnreadableCopies() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let storage = Storage(url: folder.appendingPathComponent("data.json"))
+        try Data("broken".utf8).write(to: storage.url)
+        guard case .recovered(let backup) = storage.load() else { return XCTFail() }
+        try storage.save(AppData())
+        storage.removeBackups()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backup.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storage.url.path))
+    }
+
+    /// The database refuses anything longer, so nothing the app writes may come close.
+    func testRecordsFitTheDatabaseRules() {
+        var data = AppData()
+        data.profile.onboarded = true
+        data.stools = [StoolLog(date: Date(), duration: 300, form: .smooth)]
+        data.stools[0].note = String(repeating: "ملاحظة طويلة ", count: 300)
+        for (key, json) in Sync.records(data) { XCTAssertLessThan(json.count, 100_000); XCTAssertLessThan(key.count, 400) }
+    }
+}
+
 final class LegalTests: XCTestCase {
     func testAgreementIsNeededOnceForEachVersion() {
         var data = AppData()

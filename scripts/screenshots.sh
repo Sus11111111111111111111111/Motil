@@ -50,7 +50,7 @@ iphone)
   at settings 0 0.6 1
   at consent 0 1
   at terms 0 0.5
-  each privacy deleteaccount addfood newfood guides history lactose session wrapup over result login changeemail welcome about conditions choose medicines
+  each privacy lock deleteaccount addfood newfood guides history lactose session wrapup over result login changeemail welcome about conditions choose medicines
   for SCREEN in settings medicine; do shoot "iphone-$SCREEN-open" -screen $SCREEN -open YES; done
   # Larger text, to catch anything that gets cut off.
   xcrun simctl ui "$DEVICE" content_size accessibility-medium
