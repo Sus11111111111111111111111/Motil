@@ -8,7 +8,7 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
   # Keeps one draft release up to date with the newest build. Drafts are visible only to people who can push.
   draft:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/trial-build'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
