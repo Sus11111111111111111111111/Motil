@@ -453,6 +453,21 @@ enum Format {
         value.formatted(.number.precision(.fractionLength(0...1)).locale(Language.locale))
     }
 
+    /// "8:05 AM" today, with the weekday on other days.
+    static func moment(_ date: Date, now: Date = Date()) -> String {
+        let time = date.shown(date: .omitted, time: .shortened)
+        return Calendar.app.isDate(date, inSameDayAs: now) ? time : "\(date.formatted(Language.dates.weekday(.abbreviated))) \(time)"
+    }
+
+    /// How long until something, rounded because it's an estimate.
+    static func about(_ date: Date, now: Date = Date()) -> String {
+        let minutes = max(0, date.timeIntervalSince(now) / 60)
+        if minutes < 8 { return tr("in a few minutes") }
+        if minutes < 55 { return tr("in about \(Int((minutes / 5).rounded()) * 5) min") }
+        let hours = Int((minutes / 60).rounded())
+        return hours == 1 ? tr("in about 1 hour") : tr("in about \(hours) hours")
+    }
+
     static func ago(_ date: Date, now: Date = Date()) -> String {
         if now.timeIntervalSince(date) < 60 { return tr("just now") }
         return date.formatted(.relative(presentation: .named).locale(Language.locale))

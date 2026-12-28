@@ -94,14 +94,17 @@ struct TodayView: View {
     }
 
     private var hero: some View {
-        NavigationLink { ForecastView(forecast: store.forecast()) } label: { GutHero(forecast: store.forecast()) }.buttonStyle(.plain)
+        VStack(spacing: 0) {
+            NavigationLink { JourneyView() } label: { GutHero() }.buttonStyle(.plain)
+            NavigationLink { ForecastView(forecast: store.forecast()) } label: { ForecastReadout(forecast: store.forecast()) }.buttonStyle(.plain)
+        }
     }
 
     private var greeting: String {
         let hour = Calendar.app.component(.hour, from: Date())
         let base = hour < 5 ? tr("Good night") : (hour < 12 ? tr("Good morning") : (hour < 18 ? tr("Good afternoon") : tr("Good evening")))
         let name = store.data.profile.name.trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? base : "\(base), \(name)"
+        return name.isEmpty ? base : "\(base)\(Language.isArabic ? "،" : ",") \(name)"
     }
 
     private var status: String {
@@ -141,7 +144,7 @@ struct TodayView: View {
     @ViewBuilder private var intakeTiles: some View {
         let profile = store.data.profile
         let fiber = store.fiberToday, water = store.waterToday
-        ReadingTile(title: tr("Fiber today"), wash: .periwinkle, value: Format.number(fiber), unit: "g",
+        ReadingTile(title: tr("Fiber today"), wash: .periwinkle, value: Format.number(fiber), unit: tr("g"),
                     caption: fiber >= profile.fiberGoal ? tr("Goal reached") : tr("of \(Int(profile.fiberGoal)) g goal")) { Coils(progress: fiber / profile.fiberGoal) }
         ReadingTile(title: tr("Water today"), wash: .aqua, value: Format.number(water / 1000), unit: tr("L"),
                     caption: water >= profile.waterGoal ? tr("Goal reached") : tr("of \(Format.number(profile.waterGoal / 1000)) L goal")) { Contours(progress: water / profile.waterGoal) }
@@ -199,89 +202,54 @@ struct TodayView: View {
     }
 }
 
-/// The centerpiece: the digestive system, with the next stool read out over it.
+/// The centerpiece: the digestive system at work, with the last meal where it should be by now.
 struct GutHero: View {
+    @Environment(AppStore.self) private var store
     @Environment(\.layout) private var layout
-    var forecast: StoolForecast
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Image("Gut")
-                .resizable()
-                .scaledToFit()
-                .overlay {
-                    GeometryReader { geo in
-                        let w = geo.size.width, h = geo.size.height
-                        FocusRings().frame(width: 96, height: 96).position(x: w * 0.585, y: h * 0.70)
-                        pin(tr("Next up"), tint: Theme.coral).position(x: w * 0.80, y: h * 0.655)
-                        marker(tint: Theme.sky).position(x: w * 0.275, y: h * 0.42)
-                        pin(tr("\(Int(forecast.transitHours.rounded())) h transit"), tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
-                        marker(tint: Theme.ink).position(x: w * 0.615, y: h * 0.165)
-                        pin(tr("Stomach"), tint: Theme.ink).position(x: w * 0.79, y: h * 0.135)
+        TimelineView(.periodic(from: .now, by: 60)) { time in
+            let journeys = Digestion.journeys(store.data, baby: false, now: time.date)
+            let last = journeys.first
+            VStack(spacing: 0) {
+                GutPicture(figure: .adult, journeys: journeys, chosen: last)
+                    .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07), .init(color: .black, location: 0.84), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+                HStack(spacing: 8) {
+                    if let last {
+                        let place = last.place(at: time.date)
+                        StatusPill(text: "\(last.meal.names.first ?? "") · \(place.isWaiting ? tr("Ready to come out") : place.part.label)", dot: Color(hex: 0xF2B53A))
+                    } else {
+                        StatusPill(text: tr("Log food to see where it is"), dot: Theme.track)
                     }
-                    .scaleDirection()
+                    ArrowDot()
                 }
-                .padding(.bottom, 74)
-            readout
+                .padding(.top, -26)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(last.map { "\(tr("Where your food is")). \($0.meal.title): \($0.place(at: time.date).part.title)" } ?? tr("Log food to see where it is"))
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.horizontal, layout == .phone ? -16 : 0)
         .padding(.top, layout == .wide ? -30 : -14)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.title) confidence."))
-        .accessibilityAddTraits(.isButton)
     }
+}
 
-    private var readout: some View {
+/// The next stool, read out under the picture.
+struct ForecastReadout: View {
+    var forecast: StoolForecast
+
+    var body: some View {
         VStack(spacing: 8) {
             MonoLabel(text: tr("Your next stool"), color: Theme.ink.opacity(0.7))
             BigNumber(value: tr("Type \(forecast.form.rawValue)"), size: 60)
             StatusPill(text: tr("\(forecast.headline) · \(forecast.confidence.title.lowercased()) confidence"))
         }
-        .padding(.horizontal, 24)
-        .background {
-            // A pocket of light, so the numerals stay readable over the picture.
-            Ellipse()
-                .fill(EllipticalGradient(colors: [Theme.canvas.opacity(0.96), Theme.canvas.opacity(0.75), Theme.canvas.opacity(0)],
-                                         center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
-                .padding(.horizontal, -50)
-                .padding(.vertical, -46)
-        }
-    }
-
-    private func pin(_ text: String, tint: Color) -> some View {
-        Text(text.uppercased())
-            .font(.mono(10.5, medium: true))
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .fixedSize()
-            .foregroundStyle(tint == Theme.coral ? Color(hex: 0xBF4A32) : (tint == Theme.sky ? Theme.blue : Theme.ink))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(0.95), in: Capsule())
-            .overlay(Capsule().strokeBorder(tint.opacity(0.22), lineWidth: 1))
-            .shadow(color: Theme.ink.opacity(0.08), radius: 6, y: 3)
-    }
-
-    private func marker(tint: Color) -> some View {
-        Circle().fill(Color.white).frame(width: 13, height: 13)
-            .overlay(Circle().fill(tint).frame(width: 5, height: 5))
-            .shadow(color: Theme.ink.opacity(0.25), radius: 3, y: 1)
-    }
-}
-
-/// Dotted rings around the glowing spot.
-private struct FocusRings: View {
-    var body: some View {
-        Canvas { context, size in
-            let c = CGPoint(x: size.width / 2, y: size.height / 2)
-            for i in 0..<4 {
-                let r = 16 + CGFloat(i) * 8
-                let ring = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-                context.stroke(ring, with: .color(.white.opacity(0.85 - Double(i) * 0.18)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 4.6]))
-            }
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 7.5, y: c.y - 7.5, width: 15, height: 15)), with: .color(.white))
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(Theme.coral))
-            context.fill(Path(ellipseIn: CGRect(x: c.x - 1.8, y: c.y - 1.8, width: 3.6, height: 3.6)), with: .color(.white))
-        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 14)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.title) confidence."))
+        .accessibilityAddTraits(.isButton)
     }
 }
 

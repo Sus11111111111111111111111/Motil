@@ -35,6 +35,7 @@ struct RootView: View {
         case "feed": FeedView(feed: FeedLog(date: Date(), kind: .bottle, milliliters: 120))
         case "babycondition":
             if let baby = store.data.baby, let first = store.data.babyCare.first { NavigationStack { BabyConditionView(baby: baby, conditionID: first.id) } }
+        case "journey": NavigationStack { JourneyView(baby: store.data.isBabyMode) }
         case "babyhelp": NavigationStack { BabyWarningView() }
         case "babyadd": if let baby = store.data.baby { AddBabyConditionView(baby: baby) }
         case "condition":
@@ -99,7 +100,7 @@ struct RootView: View {
 
     private static var initialTab: Tab {
         #if DEBUG
-        if let name = UserDefaults.standard.string(forKey: "screen"), let tab = Tab(rawValue: name) { return tab }
+        if let name = UserDefaults.standard.string(forKey: "screen"), let tab = Tab(rawValue: name == "bottle" ? "food" : name) { return tab }
         #endif
         return .today
     }
@@ -111,6 +112,7 @@ struct RootView: View {
         case "wrapup": store.startSession(at: Date(timeIntervalSinceNow: -6 * 60 - 42))
         case "over": store.startSession(at: Date(timeIntervalSinceNow: -12 * 60 - 8))
         case "log": store.newManualLog()
+        case "bottle": store.startBottle(at: Date(timeIntervalSinceNow: -7 * 60 - 24))
         case "result": if let last = store.data.movements.last { store.flow = .result(last.id) }
         default: break
         }

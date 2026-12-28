@@ -39,11 +39,12 @@ struct Dial: View {
                 context.stroke(tick, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 1.4 * s, lineCap: .round))
                 dot(at(end, 86), 5.2, Theme.ink)
             }
-            BigNumber(value: value, unit: unit, size: 46).padding(.horizontal, 60)
+            BigNumber(value: value, unit: unit, size: 46).spoken().padding(.horizontal, 60)
         }
         .aspectRatio(232 / 112, contentMode: .fit)
         .overlay(alignment: .bottomLeading) { Text(low).font(.mono(11)).foregroundStyle(.muted).offset(y: 18) }
         .overlay(alignment: .bottomTrailing) { Text(high).font(.mono(11)).foregroundStyle(.muted).offset(y: 18) }
+        .scaleDirection() // The needle runs left to right in every language, so its ends must too.
         .padding(.bottom, 18)
     }
 }

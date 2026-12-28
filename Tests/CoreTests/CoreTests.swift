@@ -554,6 +554,75 @@ final class BabyTests: XCTestCase {
         XCTAssertNoThrow(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json)))
     }
 
+    /// Turning a condition on for yourself never turns it on for the baby, and the other way around.
+    func testYourConditionsAndTheBabysAreSeparate() {
+        XCTAssertTrue(Set(ConditionLibrary.all.map(\.id)).isDisjoint(with: BabyLibrary.everything.map(\.id)))
+        XCTAssertTrue(BabyLibrary.everything.allSatisfy { $0.id.hasPrefix("baby-") })
+        var data = AppData()
+        data.baby = baby(days: 100)
+        data.conditions = [UserCondition(conditionID: "fissure", startDate: now), UserCondition(conditionID: "celiac", startDate: now)]
+        XCTAssertTrue(data.babyCare.isEmpty)
+        data.babyCare = [UserCondition(conditionID: "baby-reflux", startDate: now)]
+        XCTAssertEqual(data.conditions.map(\.conditionID), ["fissure", "celiac"])
+        data.conditions = []
+        XCTAssertEqual(data.babyCare.map(\.conditionID), ["baby-reflux"])
+        var other = AppData(), known: [String: String] = [:]
+        data.conditions = [UserCondition(conditionID: "fissure", startDate: now)]
+        Sync.apply(Sync.records(data).map { SyncRecord(key: $0.key, json: $0.value) }, to: &other, known: &known)
+        XCTAssertEqual(other.conditions.map(\.conditionID), ["fissure"])
+        XCTAssertEqual(other.babyCare.map(\.conditionID), ["baby-reflux"])
+    }
+
+    func testBabyLibraryHasTheBabyOnlyDiseases() {
+        let all = BabyLibrary.everything, sources = Set(Sources.all.map(\.id)), tasks = Set(BabyTasks.all.map(\.id))
+        XCTAssertGreaterThanOrEqual(all.count, 40)
+        XCTAssertEqual(Set(all.map(\.id)).count, all.count)
+        for info in all {
+            XCTAssertFalse(info.seeDoctor.isEmpty, info.id)
+            for id in info.sources { XCTAssertTrue(sources.contains(id), "\(info.id): \(id)") }
+            for id in info.tasks { XCTAssertTrue(tasks.contains(id), "\(info.id): \(id)") }
+        }
+    }
+
+    func testBottleTimes() throws {
+        var bottle = FeedLog(date: ago(1), kind: .bottle, milliliters: 120, running: true)
+        XCTAssertNil(bottle.bottleTime)
+        var data = AppData()
+        data.feedLogs = [bottle]
+        XCTAssertEqual(data.runningBottle?.id, bottle.id)
+        XCTAssertEqual(BabyDay.on(now, data).milliliters, 0) // Not counted until it's empty.
+        XCTAssertTrue(Digestion.feeds(data).isEmpty)
+        bottle.running = nil; bottle.ended = bottle.date.addingTimeInterval(18 * 60)
+        data.feedLogs = [bottle]
+        XCTAssertNil(data.runningBottle)
+        XCTAssertEqual(data.usualBottleMinutes, 18)
+        XCTAssertEqual(BabyDay.on(now, data).milliliters, 120)
+        XCTAssertTrue(Export.babyCSV(data).contains("bottle empty"))
+        // Feeds saved by older versions still load.
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(bottle)) as! [String: Any]
+        json["ended"] = nil; json["running"] = nil
+        XCTAssertNil(try JSONDecoder().decode(FeedLog.self, from: JSONSerialization.data(withJSONObject: json)).ended)
+    }
+
+    func testBabyTransitGrowsWithAge() {
+        XCTAssertEqual(Digestion.babyTransit(days: 17, milk: .breast), 6.8, accuracy: 0.01)
+        XCTAssertEqual(Digestion.babyTransit(days: 113, milk: .breast), 21.8, accuracy: 0.01)
+        XCTAssertEqual(Digestion.babyTransit(days: 17, milk: .formula), 13.8, accuracy: 0.01)
+        XCTAssertGreaterThan(Digestion.babyTransit(days: 60, milk: .formula), Digestion.babyTransit(days: 60, milk: .breast) - 5)
+        XCTAssertLessThanOrEqual(Digestion.babyTransit(days: 900, milk: .formula), 24)
+    }
+
+    func testBabyJourneyUsesOnlyTheBabysLogs() {
+        var data = AppData()
+        data.baby = baby(days: 113)
+        data.feedLogs = [FeedLog(date: ago(0.5), kind: .bottle, milliliters: 90)]
+        data.foods = [FoodLog(date: ago(1), foodID: "apple")]
+        XCTAssertEqual(Digestion.journeys(data, baby: true, now: now).count, 1)
+        XCTAssertEqual(Digestion.journeys(data, baby: true, now: now).first?.place(at: now).part, .stomach)
+        XCTAssertEqual(Digestion.journeys(data, baby: true, now: now).first?.meal.kind, .formula)
+        XCTAssertEqual(Digestion.journeys(data, baby: false, now: now).first?.meal.names.count, 1)
+    }
+
     func testOpeningTheAppCountsOnceADay() {
         var data = AppData()
         XCTAssertFalse(data.countOpening(now: now, calendar: cal)) // Not set up yet.
@@ -564,6 +633,88 @@ final class BabyTests: XCTestCase {
         let streak = Streak.compute(data, now: now, calendar: cal)
         XCTAssertEqual(streak.current, 2); XCTAssertTrue(streak.loggedToday)
         XCTAssertFalse(data.hasLogged(on: now, cal)) // The evening reminder still comes.
+    }
+}
+
+final class DigestionTests: XCTestCase {
+    private let now = Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 15))!
+    private func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }
+
+    func testStopsFollowEachOtherAndAddUp() {
+        for kind in [Meal.Kind.solid, .fatty, .drink, .breastMilk, .formula, .babyFood] {
+            for total in [4.0, 6.8, 13.8, 28, 72] {
+                let stops = Digestion.stops(kind, total: total)
+                XCTAssertEqual(stops.map(\.part), GutPart.allCases)
+                XCTAssertEqual(stops.last!.end, total, accuracy: 0.001)
+                for (a, b) in zip(stops, stops.dropFirst()) { XCTAssertEqual(a.end, b.start, accuracy: 0.0001) }
+                for stop in stops { XCTAssertGreaterThan(stop.end, stop.start) }
+            }
+        }
+        XCTAssertGreaterThan(Digestion.stops(.fatty, total: 28)[1].end, Digestion.stops(.drink, total: 28)[1].end)
+    }
+
+    func testPlaceMovesOnly() {
+        let meal = Meal(id: UUID(), date: now, names: ["Oats"], nutrients: Nutrient.allCases, kind: .solid)
+        let journey = Journey(meal: meal, stops: Digestion.stops(.solid, total: 28))
+        var last = -1
+        for step in 0...280 {
+            let place = journey.place(at: now.addingTimeInterval(Double(step) * 360))
+            XCTAssertGreaterThanOrEqual(place.part.order, last); last = place.part.order
+            XCTAssertTrue((0...1).contains(place.progress))
+        }
+        XCTAssertEqual(journey.place(at: now.addingTimeInterval(2 * 3600)).part, .stomach)
+        XCTAssertEqual(journey.place(at: now.addingTimeInterval(6 * 3600)).part, .ileum)
+        XCTAssertTrue(journey.place(at: now.addingTimeInterval(40 * 3600)).isWaiting)
+        XCTAssertNil(journey.next(after: now.addingTimeInterval(40 * 3600)))
+        XCTAssertEqual(journey.next(after: now.addingTimeInterval(3600))?.part, .duodenum)
+    }
+
+    func testMealsGroupAndStoolTakesOnlyWhatWasReady() {
+        var data = AppData()
+        data.foods = [FoodLog(date: ago(40), foodID: "apple"), FoodLog(date: ago(3), foodID: "coffee"), FoodLog(date: ago(2.6), foodID: "avocado")]
+        XCTAssertEqual(Digestion.meals(data).count, 2)
+        XCTAssertEqual(Digestion.meals(data).last?.names.count, 2)
+        XCTAssertEqual(Digestion.meals(data).last?.kind, .fatty)
+        XCTAssertEqual(Digestion.journeys(data, baby: false, now: now).count, 2)
+        data.stools = [StoolLog(date: ago(1))]
+        let left = Digestion.journeys(data, baby: false, now: now)
+        XCTAssertEqual(left.count, 1)
+        XCTAssertEqual(left.first?.place(at: now).part, .stomach)
+    }
+
+    func testNutrientsHeadTheRightWay() {
+        XCTAssertEqual(Nutrient.fat.phase(in: .jejunum), .moving(.lymph))
+        XCTAssertEqual(Nutrient.protein.phase(in: .stomach), .preparing)
+        XCTAssertEqual(Nutrient.protein.phase(in: .ileum), .moving(.liver))
+        for part in GutPart.allCases {
+            XCTAssertEqual(Nutrient.fiber.phase(in: part), .staying)
+            for nutrient in Nutrient.allCases { XCTAssertFalse(nutrient.detail(in: part).isEmpty); XCTAssertFalse(nutrient.heading(in: part).isEmpty) }
+        }
+        for food in FoodLibrary.all { XCTAssertTrue(Digestion.nutrients(in: food).contains(.water), food.id) }
+    }
+
+    func testMapStaysInsideThePicture() {
+        for map in [GutMap.adult, .baby] {
+            for part in GutPart.allCases {
+                XCTAssertGreaterThan(map.parts[part]?.count ?? 0, 1, part.rawValue)
+                for step in 0...20 {
+                    let p = map.point(in: part, at: Double(step) / 20)
+                    XCTAssertTrue((0...GutMap.width).contains(p.x) && (-5...GutMap.height).contains(p.y), "\(part.rawValue) \(p)")
+                }
+            }
+        }
+    }
+
+    func testEveryFrameIsThere() {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Motil/Gut")
+        for figure in ["adult", "baby"] {
+            for index in 0..<24 { XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(String(format: "gut-%@-%02d.webp", figure, index)).path), "\(figure) \(index)") }
+        }
+    }
+
+    func testSourcesExist() {
+        let all = Set(Sources.all.map(\.id))
+        for id in Digestion.sources + Digestion.babySources { XCTAssertTrue(all.contains(id), id) }
     }
 }
 

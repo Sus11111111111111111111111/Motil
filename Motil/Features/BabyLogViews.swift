@@ -145,15 +145,35 @@ struct FeedView: View {
                     }
                 }
                 if let warning { Text(warning).font(.app(.subheadline, .medium)).padding(.horizontal, 6) }
-                Card { DateRow(tr("When"), date: $feed.date, parts: .both, from: store.data.baby?.birthDate ?? .distantPast, to: Date()) }
+                if feed.kind == .bottle { bottleTimes } else {
+                    Card { DateRow(tr("When"), date: $feed.date, parts: .both, from: store.data.baby?.birthDate ?? .distantPast, to: Date()) }
+                }
                 if !isNew { Card { ActionRow(tr("Delete"), icon: "trash-2", tint: Theme.bad) { store.deleteFeed(feed.id); dismiss() } } }
             }
             .screen(tr("Feed"), trailing: BarAction(title: tr("Save")) { store.save(cleaned); dismiss() }, closes: true)
         }
     }
 
+    /// When the bottle began and when it was empty.
+    private var bottleTimes: some View {
+        RowGroup(note: feed.bottleTime.map { tr("This bottle took \(Int(($0 / 60).rounded())) min.") } ?? "") {
+            DateRow(tr("Bottle started"), date: $feed.date, parts: .both, from: store.data.baby?.birthDate ?? .distantPast, to: Date())
+            Hairline()
+            SwitchRow(tr("Bottle is empty"), isOn: Binding(get: { feed.ended != nil }, set: { on in
+                feed.ended = on ? min(Date(), feed.date.addingTimeInterval(20 * 60)) : nil
+                if on { feed.running = nil }
+            }))
+            if let ended = feed.ended {
+                Hairline()
+                DateRow(tr("Empty at"), date: Binding(get: { max(ended, feed.date) }, set: { feed.ended = $0 }), parts: .both, from: feed.date, to: Date())
+            }
+        }
+    }
+
     private var cleaned: FeedLog {
         var feed = feed
+        if feed.kind != .bottle { feed.ended = nil; feed.running = nil }
+        if let ended = feed.ended, ended < feed.date { feed.ended = feed.date }
         if feed.kind == .breast { feed.minutes = feed.minutes ?? 15 } else { feed.minutes = nil }
         if feed.kind == .breast || feed.kind == .solids { feed.milliliters = nil }
         if feed.kind != .solids { feed.what = "" }

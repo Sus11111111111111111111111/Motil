@@ -38,6 +38,9 @@ enum SampleData {
         }
         d.foods.append(FoodLog(date: now.addingTimeInterval(-25 * 3600), foodID: "popcorn"))
         d.foods.append(FoodLog(date: now.addingTimeInterval(-5 * 86400), foodID: "corn"))
+        // The last meal is far enough along to show nutrients on their way.
+        d.foods.removeAll { $0.date > now.addingTimeInterval(-5 * 3600) }
+        for food in ["avocado", "wholebread", "yogurt"] { d.foods.append(FoodLog(date: now.addingTimeInterval(-5 * 3600), foodID: food)) }
         d.conditions = [UserCondition(conditionID: "fissure-acute", startDate: at(20, 9))]
         let med = UserMedication(medicationID: "psyllium", name: "Psyllium", instructions: "1 packet in a full glass of water",
                                  times: [ClockTime(hour: 8, minute: 0), ClockTime(hour: 19, minute: 0)], startDate: at(20, 7))
@@ -60,7 +63,9 @@ enum SampleData {
             let date = now.addingTimeInterval(-Double(hours) * 3600)
             let isDirty = hours % 3 == 0
             d.diaperLogs.append(DiaperLog(date: date, stool: isDirty ? kinds[hours / 3 % kinds.count] : nil, color: colors[hours % colors.count], strained: hours % 9 == 0))
-            d.feedLogs.append(FeedLog(date: date.addingTimeInterval(-1800), kind: hours % 8 == 1 ? .bottle : .breast, minutes: hours % 8 == 1 ? nil : 14, milliliters: hours % 8 == 1 ? 120 : nil))
+            d.feedLogs.append(FeedLog(date: date.addingTimeInterval(-1800), kind: hours % 8 == 1 ? .bottle : .breast, minutes: hours % 8 == 1 ? nil : 14, milliliters: hours % 8 == 1 ? 120 : nil,
+                                       ended: hours % 8 == 1 ? date.addingTimeInterval(-1800 + Double(11 + hours % 7) * 60) : nil))
+
         }
     }
 

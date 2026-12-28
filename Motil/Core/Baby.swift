@@ -243,6 +243,14 @@ struct FeedLog: Codable, Identifiable, Equatable {
     var minutes: Int?
     var milliliters: Double?
     var what = ""
+    /// When the bottle was empty, or the baby had enough.
+    var ended: Date?
+    /// True while a bottle is being given. Optional, so older logs still load.
+    var running: Bool?
+
+    var isRunning: Bool { running == true }
+    /// How long the bottle took.
+    var bottleTime: TimeInterval? { kind == .bottle && !isRunning ? ended.map { max(0, $0.timeIntervalSince(date)) } : nil }
 }
 
 extension AppData {
@@ -252,6 +260,11 @@ extension AppData {
     var babyCare: [UserCondition] { get { babyConditions ?? [] } set { babyConditions = newValue } }
     /// The baby as a list of none or one, the shape syncing works with.
     var babyList: [Baby] { get { baby.map { [$0] } ?? [] } set { baby = newValue.first } }
+
+    var runningBottle: FeedLog? { feedLogs.last { $0.isRunning } }
+
+    /// The usual length of the last bottles, in minutes.
+    var usualBottleMinutes: Double? { feedLogs.sorted { $0.date < $1.date }.compactMap(\.bottleTime).suffix(10).map { $0 / 60 }.median }
 
     var isBabyMode: Bool { baby != nil && (babyMode ?? !profile.onboarded) }
 }
@@ -272,7 +285,7 @@ struct BabyDay: Equatable {
         }
         for feed in data.feedLogs where calendar.isDate(feed.date, inSameDayAs: date) && feed.kind != .water {
             day.feeds += 1
-            day.milliliters += feed.milliliters ?? 0
+            if !feed.isRunning { day.milliliters += feed.milliliters ?? 0 }
         }
         return day
     }

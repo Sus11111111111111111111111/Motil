@@ -114,9 +114,9 @@ extension HealthAlert.Level {
     }
     var label: String {
         switch self {
-        case .advice: return "Good to know"
-        case .urgent: return "Contact a doctor"
-        case .emergency: return "Emergency"
+        case .advice: return tr("Good to know")
+        case .urgent: return tr("Contact a doctor")
+        case .emergency: return tr("Emergency")
         }
     }
 }

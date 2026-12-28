@@ -26,6 +26,7 @@ Syncing needs the Google provider turned on under *Authentication*, and the rule
 | `Motil/Services` | Saved data, Apple Health, notifications |
 | `Motil/Features` | Screens |
 | `Motil/Design` | Colors, components, stool drawings |
+| `Motil/Gut` | The rendered gut, 24 frames for adults and 24 for babies |
 
 ## Languages
 
@@ -34,6 +35,12 @@ English and Arabic, right to left. Sentences are written in English in the code 
 ## Baby mode
 
 For children of 2 and under: diapers, feeds, care by age and warning signs. It has its own logs, and follows one child at a time.
+
+Your own conditions and the baby's are two separate lists. Switching one on never changes the other.
+
+## Where the food is
+
+`Core/Digestion.swift` places each meal in the gut from the time it was eaten and published passage times, and says where its nutrients go. `Core/GutMap.swift` holds the route through the picture, in the same coordinates as the frames. It's an estimate, and the app says so.
 
 ## Credits
 

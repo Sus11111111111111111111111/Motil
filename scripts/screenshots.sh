@@ -47,6 +47,7 @@ iphone)
   at food 0 0.35
   at condition 0 0.5
   at plan 0 0.5 1
+  at journey 0 0.5 1
   at settings 0 0.6 1
   each addfood newfood addcondition history lactose session wrapup over result welcome about medicines
   for SCREEN in settings medicine; do shoot "iphone-$SCREEN-open" -screen $SCREEN -open YES; done
@@ -58,12 +59,12 @@ iphone)
 ipad)
   # Upright, then the same app drawn at the size of a sideways iPad.
   open_device "$IPAD"
-  each today food trends care log result condition session welcome plan settings medicine
+  each today food trends care log result condition session welcome plan settings medicine journey
   for Y in 0.5 1; do for SCREEN in today trends; do shoot "ipad-$SCREEN-$Y" -screen $SCREEN -scroll $Y; done; done
-  for SCREEN in today food trends care log session; do shoot "wide-$SCREEN" -screen $SCREEN -sideways YES; done
+  for SCREEN in today food trends care log session journey; do shoot "wide-$SCREEN" -screen $SCREEN -sideways YES; done
   shoot wide-today-1 -screen today -sideways YES -scroll 1
   EXTRA=(-baby YES)
-  for SCREEN in today trends care; do shoot "ipad-baby-$SCREEN" -screen $SCREEN; done
+  for SCREEN in today trends care journey bottle; do shoot "ipad-baby-$SCREEN" -screen $SCREEN; done
   shoot wide-baby-today -screen today -sideways YES
   EXTRA=(-AppleLanguages "(ar)")
   for SCREEN in today trends; do shoot "ipad-arabic-$SCREEN" -screen $SCREEN; done
@@ -77,6 +78,8 @@ baby)
   at trends 0 0.5 1
   at care 0 0.5 1
   at diaper 0 0.6
+  at journey 0 0.5 1
+  at bottle 0 0.4
   each feed babycondition babyhelp babyadd babysetup history settings
   EXTRA=()
   each babypage
@@ -89,11 +92,12 @@ arabic)
   at care 0 0.5
   at log 0 0.45 0.75
   at food 0 0.35
+  at journey 0 0.5 1
   at condition 0 0.5
   at settings 0 0.6
   each welcome about plan medicines session over result addfood newfood addcondition history medicine lactose
   shoot arabic-medicine-open -screen medicine -open YES
   EXTRA=(-AppleLanguages "(ar)" -baby YES)
-  for SCREEN in today food trends care diaper feed; do shoot "arabic-baby-$SCREEN" -screen $SCREEN; done
+  for SCREEN in today food trends care diaper feed journey bottle babycondition; do shoot "arabic-baby-$SCREEN" -screen $SCREEN; done
   ;;
 esac

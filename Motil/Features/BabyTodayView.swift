@@ -16,7 +16,9 @@ struct BabyTodayView: View {
             if baby.hasOutgrown() { outgrown }
             ForEach(BabyAlerts.alerts(store.data)) { alert in AlertCard(alert: alert) { store.dismiss(alert) } }
             if layout == .phone {
+                hero
                 HStack(spacing: 12) { orbs; stoolTile }
+                BottleCard()
                 wetDial(today)
                 TilePair { feedTiles(today) }
                 streak
@@ -24,8 +26,10 @@ struct BabyTodayView: View {
                 StageCard(baby: baby)
             } else {
                 TwoColumns {
-                    wetDial(today)
+                    hero
                     orbs.frame(maxWidth: .infinity).padding(.vertical, 6)
+                    BottleCard()
+                    wetDial(today)
                     TilePair { feedTiles(today) }
                     stoolTile
                     streak
@@ -37,6 +41,10 @@ struct BabyTodayView: View {
         }
         .sheet(item: $diaper) { DiaperView(log: $0, baby: baby).panelSheet() }
         .sheet(item: $feed) { FeedView(feed: $0).panelSheet() }
+    }
+
+    private var hero: some View {
+        NavigationLink { JourneyView(baby: true) } label: { BabyGutHero(baby: baby) }.buttonStyle(.plain)
     }
 
     private var detail: String {
@@ -98,6 +106,111 @@ struct BabyTodayView: View {
                 Button(tr("Open the regular side")) { store.show(baby: false) }.buttonStyle(QuietButtonStyle())
             }
         }
+    }
+}
+
+/// The baby's own gut, with the last feed where it should be by now.
+struct BabyGutHero: View {
+    @Environment(AppStore.self) private var store
+    var baby: Baby
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { time in
+            let journeys = Digestion.journeys(store.data, baby: true, now: time.date)
+            VStack(spacing: 10) {
+                GutPicture(figure: .baby, journeys: journeys, chosen: journeys.first)
+                    .frame(maxWidth: 460)
+                    .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08), .init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+                if let last = journeys.first {
+                    let place = last.place(at: time.date)
+                    VStack(spacing: 6) {
+                        MonoLabel(text: tr("The last feed is in the"), color: Theme.ink.opacity(0.7))
+                        Text(place.part.title).font(.app(.title)).multilineTextAlignment(.center)
+                        StatusPill(text: tr("\(last.meal.title), \(Format.moment(last.meal.date))"))
+                    }
+                } else {
+                    Text(tr("Log a feed to follow it through the body")).font(.app(.subheadline)).foregroundStyle(.muted)
+                }
+                HStack(spacing: 6) {
+                    Text(tr("Where the milk is")).font(.app(.subheadline, .medium))
+                    ArrowDot()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
+/// Times a bottle from the first sip until it's empty.
+struct BottleCard: View {
+    @Environment(AppStore.self) private var store
+    @State private var editing: FeedLog?
+
+    var body: some View {
+        Group {
+            if let bottle = store.data.runningBottle { running(bottle) } else { ready }
+        }
+        .sheet(item: $editing) { FeedView(feed: $0).panelSheet() }
+        .sensoryFeedback(.success, trigger: store.data.runningBottle == nil)
+    }
+
+    private func running(_ bottle: FeedLog) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 16) {
+                PanelTitle(text: tr("Bottle"), note: tr("started \(Format.moment(bottle.date))"))
+                TimelineView(.periodic(from: bottle.date, by: 1)) { time in
+                    let seconds = time.date.timeIntervalSince(bottle.date)
+                    VStack(alignment: .leading, spacing: 8) {
+                        BigNumber(value: Format.clock(seconds), size: 54)
+                        if seconds > 3600 {
+                            Text(tr("Still feeding? If the bottle was empty earlier, tap “Change times”. Throw away formula left an hour after the feed began.")).font(.app(.footnote)).foregroundStyle(.muted)
+                        } else if seconds > 1800 {
+                            Text(tr("Most bottles take 15 to 30 minutes. If feeds often take longer, or your baby tires, tell the doctor.")).font(.app(.footnote)).foregroundStyle(.muted)
+                        }
+                    }
+                }
+                StepRow(tr("Amount"), text: tr("\(Int(bottle.milliliters ?? 0)) ml"), value: Binding(get: { bottle.milliliters ?? 0 }, set: { var b = bottle; b.milliliters = $0; store.save(b) }), in: 0...400, step: 10)
+                Button(tr("The bottle is empty")) { store.finishBottle() }.buttonStyle(PrimaryButtonStyle())
+                FlowLayout {
+                    Button(tr("Stopped early")) {
+                        store.finishBottle()
+                        editing = store.data.feedLogs.first { $0.id == bottle.id }
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                    Button(tr("Change times")) { editing = bottle }.buttonStyle(QuietButtonStyle())
+                }
+            }
+        }
+    }
+
+    private var ready: some View {
+        let last = store.data.feedLogs.filter { $0.bottleTime != nil }.max { $0.date < $1.date }
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                PanelTitle(text: tr("Bottle"), note: store.data.usualBottleMinutes.map { tr("usually \(Int($0.rounded())) min") } ?? "")
+                if let last, let ended = last.ended, let time = last.bottleTime {
+                    HStack(alignment: .top, spacing: 12) {
+                        fact(tr("Started"), Format.moment(last.date))
+                        fact(tr("Empty"), Format.moment(ended))
+                        fact(tr("Took"), tr("\(Int((time / 60).rounded())) min"))
+                    }
+                } else {
+                    Text(tr("Tap when your baby starts drinking, and again when the bottle is empty.")).font(.app(.subheadline)).foregroundStyle(.muted)
+                }
+                Button(tr("Start a bottle")) { store.startBottle() }.buttonStyle(QuietButtonStyle())
+            }
+        }
+    }
+
+    private func fact(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.app(.footnote)).foregroundStyle(.muted)
+            Text(value).font(.app(.headline))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

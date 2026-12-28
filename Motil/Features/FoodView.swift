@@ -15,8 +15,9 @@ struct FoodView: View {
             }
             TwoColumns {
             DialCard(caption: tr("Fiber today"), note: "\(Int((fiber / profile.fiberGoal * 100).rounded()))%", progress: fiber / profile.fiberGoal,
-                     value: Format.number(fiber), unit: "g", low: tr("0 g"), high: tr("\(Int(profile.fiberGoal)) g"),
+                     value: Format.number(fiber), unit: tr("g"), low: tr("0 g"), high: tr("\(Int(profile.fiberGoal)) g"),
                      footer: fiber >= profile.fiberGoal ? tr("Goal reached. Nice work.") : tr("About \(Format.number(profile.fiberGoal - fiber)) g to go\(fromHealth(.fiber))"))
+            NavigationLink { JourneyView() } label: { JourneyLink() }.buttonStyle(.plain)
             waterCard
             NavigationLink { ForecastView(forecast: store.forecast()) } label: { ForecastCard(forecast: store.forecast()) }.buttonStyle(.plain)
             } trailing: {

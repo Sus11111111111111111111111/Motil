@@ -22,6 +22,8 @@ struct BabyFeedingView: View {
                     ReadingTile(title: tr("Feeds today"), wash: .periwinkle, value: "\(today.feeds)", caption: baby.days() < 28 ? tr("often 8 to 12 a day") : tr("today")) { Coils(progress: Double(today.feeds) / 8) }
                     ReadingTile(title: tr("From bottles"), wash: .aqua, value: "\(Int(today.milliliters))", unit: tr("ml"), caption: tr("today")) { Contours(progress: today.milliliters / 700) }
                 }
+                BottleCard()
+                NavigationLink { JourneyView(baby: true) } label: { JourneyLink(baby: true) }.buttonStyle(.plain)
                 RowGroup(tr("Add quickly")) {
                     FlowLayout {
                         ForEach(FeedLog.Kind.allCases) { kind in
@@ -30,7 +32,7 @@ struct BabyFeedingView: View {
                     }
                 }
                 RowGroup(tr("At this age"), note: baby.stage().title) { BulletList(items: baby.stage().feeding, symbol: "check", tint: Theme.good) }
-                Card { SourceLinks(ids: ["babydrinks", "babysolids"]) }
+                Card { SourceLinks(ids: ["babydrinks", "babysolids", "pacedbottle", "formulasafety"]) }
             } trailing: {
                 RowGroup(tr("Last three days")) {
                     if recent.isEmpty { Text(tr("Nothing logged yet")).foregroundStyle(.muted) }
@@ -49,7 +51,10 @@ struct BabyFeedingView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(feed.kind.title).font(.app(.subheadline, .medium))
                 if !feed.what.isEmpty { Text(feed.what).font(.app(.footnote)).foregroundStyle(.muted) }
-                Text(Format.ago(feed.date)).font(.app(.footnote)).foregroundStyle(.muted)
+                Text(feed.isRunning ? tr("Feeding now") : Format.ago(feed.date)).font(.app(.footnote)).foregroundStyle(.muted)
+                if let ended = feed.ended, let time = feed.bottleTime {
+                    Text(tr("\(Format.moment(feed.date)) to \(ended.shown(date: .omitted, time: .shortened)), \(Int((time / 60).rounded())) min")).font(.app(.footnote)).foregroundStyle(.muted)
+                }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)

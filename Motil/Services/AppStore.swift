@@ -135,6 +135,20 @@ final class AppStore {
         Task { await notifications.refresh(data) }
     }
 
+    /// Only one bottle runs at a time.
+    func startBottle(at date: Date = Date()) {
+        guard data.runningBottle == nil else { return }
+        let last = data.feedLogs.filter { $0.kind == .bottle }.max { $0.date < $1.date }?.milliliters
+        save(FeedLog(date: date, kind: .bottle, milliliters: last ?? 120, running: true))
+    }
+
+    func finishBottle(at date: Date = Date()) {
+        guard var bottle = data.runningBottle else { return }
+        bottle.running = nil
+        bottle.ended = date
+        save(bottle)
+    }
+
     func deleteDiaper(_ id: UUID) { change { $0.diaperLogs.removeAll { $0.id == id } } }
     func deleteFeed(_ id: UUID) { change { $0.feedLogs.removeAll { $0.id == id } } }
 

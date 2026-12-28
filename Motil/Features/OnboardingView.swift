@@ -140,7 +140,7 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Image("Gut").resizable().scaledToFit().frame(maxHeight: 360).frame(maxWidth: .infinity).padding(.top, -10).accessibilityHidden(true)
+            GutPicture(figure: forBaby ? .baby : .adult, showsLabel: false).frame(maxHeight: 360).frame(maxWidth: .infinity).padding(.top, -10)
             heading(tr("Know your gut"), tr("Motil tracks what goes in, what comes out, and how it feels, then builds a plan around you."))
             LanguagePicker()
             if store.data.baby == nil {

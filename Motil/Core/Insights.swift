@@ -67,10 +67,10 @@ enum Export {
                         log.signs.map(\.title).joined(separator: "; "), "", "", log.note])
         }
         rows += data.feedLogs.map { feed in
-            (feed.date, ["feed", "", "", "", "", "", feed.kind.title, feed.milliliters.map { "\(Int($0)) ml" } ?? feed.minutes.map { "\($0) min" } ?? "", feed.what])
+            (feed.date, ["feed", "", "", "", "", "", feed.kind.title, feed.milliliters.map { "\(Int($0)) ml" } ?? feed.minutes.map { "\($0) min" } ?? "", feed.what, feed.ended.map { $0.ISO8601Format() } ?? ""])
         }
         let lines = rows.sorted { $0.0 < $1.0 }.map { ([iso.string(from: $0.0)] + $0.1).map(escape).joined(separator: ",") }
-        return (Language.isArabic ? "\u{FEFF}" : "") + (["date,kind,wet,stool,color,blood,signs,feed,amount,note"] + lines).joined(separator: "\n") + "\n"
+        return (Language.isArabic ? "\u{FEFF}" : "") + (["date,kind,wet,stool,color,blood,signs,feed,amount,note,bottle empty"] + lines).joined(separator: "\n") + "\n"
     }
 
     static func csv(_ data: AppData) -> String {
