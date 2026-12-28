@@ -27,6 +27,8 @@ final class CloudSync {
     private(set) var signedOutNote: String?
 
     static let shortestPassword = 8
+    /// Change this whenever the logs move to another online database.
+    private static let home = "dammam"
 
     /// The app is for signed-in people only. A copy built without Firebase has no accounts, so it opens without one.
     var needsLogin: Bool {
@@ -307,8 +309,7 @@ final class CloudSync {
         }
         Self.owner = user.uid
         watch()
-        let saved = Self.load()
-        let state = saved?.user == user.uid ? saved! : SyncState(user: user.uid)
+        let state = SyncState.resume(Self.load(), user: user.uid, home: Self.home)
         self.state = state
         adopt(user)
         status = .syncing

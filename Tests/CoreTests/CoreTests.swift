@@ -620,6 +620,27 @@ final class BabyTests: XCTestCase {
     }
 }
 
+final class DatabaseMoveTests: XCTestCase {
+    func testMovingToAnotherDatabaseSendsEverythingAgain() {
+        var data = AppData()
+        data.setCondition("lactose", true)
+        let known = Sync.records(data)
+        let old = SyncState(user: "a", known: known, newest: Date())
+        XCTAssertTrue(Sync.changes(data, known: old.known).isEmpty)
+        var state = SyncState.resume(old, user: "a", home: "dammam")
+        XCTAssertNil(state.newest)
+        // The new database is empty, and that must not count as everything having been deleted.
+        let before = data
+        Sync.apply([], to: &data, known: &state.known)
+        XCTAssertEqual(data, before)
+        XCTAssertEqual(Sync.changes(data, known: state.known).count, known.count)
+        // Once moved, it carries on as usual, but never with someone else's state.
+        state.known = known
+        XCTAssertEqual(SyncState.resume(state, user: "a", home: "dammam"), state)
+        XCTAssertTrue(SyncState.resume(state, user: "b", home: "dammam").known.isEmpty)
+    }
+}
+
 final class LegalTests: XCTestCase {
     func testAgreementIsNeededOnceForEachVersion() {
         var data = AppData()

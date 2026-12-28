@@ -12,6 +12,14 @@ struct SyncState: Codable, Equatable, Sendable {
     var user: String
     var known: [String: String] = [:]
     var newest: Date?
+    /// Which online database this was agreed with. After a move to another one, everything is sent again.
+    var home: String?
+
+    /// The saved state if it still counts, or a fresh start for a different person or database.
+    static func resume(_ saved: SyncState?, user: String, home: String) -> SyncState {
+        if let saved, saved.user == user, saved.home == home { return saved }
+        return SyncState(user: user, home: home)
+    }
 }
 
 /// Splits the app's data into records, finds what changed, and merges what arrives from other devices.
