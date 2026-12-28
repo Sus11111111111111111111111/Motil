@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf build/ipa build/Motil.ipa
 xcodebuild -project Motil.xcodeproj -scheme Motil -configuration Release \
-  -destination 'generic/platform=iOS' -derivedDataPath build/derived \
+  -destination 'generic/platform=iOS' -derivedDataPath build/derived -clonedSourcePackagesDirPath build/packages \
   CODE_SIGNING_ALLOWED=NO build
 mkdir -p build/ipa/Payload
 cp -R build/derived/Build/Products/Release-iphoneos/Motil.app build/ipa/Payload/

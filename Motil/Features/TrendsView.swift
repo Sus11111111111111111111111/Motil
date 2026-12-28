@@ -141,7 +141,7 @@ struct TrendsView: View {
                       summary: "On the \(logged.count) days you logged food") {
                 Chart {
                     ForEach(values) { item in
-                        BarMark(x: .value("Day", item.date, unit: .day), y: .value("Grams", item.value))
+                        BarMark(x: .value("Day", item.date), y: .value("Grams", item.value), width: .fixed(days > 30 ? 2 : (days > 7 ? 5 : 12)))
                             .foregroundStyle(LinearGradient(colors: [Color(hex: 0x3FB79A), Color(hex: 0x213F95)], startPoint: .top, endPoint: .bottom))
                             .cornerRadius(3)
                     }
@@ -150,6 +150,8 @@ struct TrendsView: View {
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.app(.caption2)).foregroundStyle(.muted) }
                 }
+                .chartXScale(domain: dateDomain(days), range: .plotDimension(startPadding: 20, endPadding: 6))
+                .chartXAxis { AxisMarks(preset: .aligned, values: .automatic(desiredCount: 4)) }
             }
         }
     }
