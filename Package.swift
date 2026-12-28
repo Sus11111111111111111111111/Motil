@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "MotilCore",
+    platforms: [.iOS(.v17), .macOS(.v14)],
     targets: [
         .target(name: "MotilCore", path: "Motil/Core"),
         .testTarget(name: "CoreTests", dependencies: ["MotilCore"], path: "Tests/CoreTests"),
