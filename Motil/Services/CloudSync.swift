@@ -47,7 +47,7 @@ final class CloudSync {
 
     /// Returns what went wrong, or nil. Closing Google's window isn't an error.
     func signIn() async -> String? {
-        guard AppDelegate.canStartFirebase, let clientID = FirebaseApp.app()?.options.clientID else { return "Signing in isn't available in this copy of Motil." }
+        guard AppDelegate.canStartFirebase, let clientID = FirebaseApp.app()?.options.clientID else { return tr("Signing in isn't available in this copy of Motil.") }
         do {
             guard let tokens = try await login.signIn(clientID: clientID) else { return nil }
             try await Auth.auth().signIn(with: GoogleAuthProvider.credential(withIDToken: tokens.id_token, accessToken: tokens.access_token))
@@ -57,7 +57,7 @@ final class CloudSync {
             start()
             return nil
         } catch {
-            return "Couldn't sign in. \(error.localizedDescription)"
+            return tr("Couldn't sign in. \(error.localizedDescription)")
         }
     }
 
@@ -129,7 +129,7 @@ final class CloudSync {
         documents.removeAll { $0.metadata.hasPendingWrites }
         guard merge(documents) else {
             stop()
-            status = .problem("This device couldn't save what came in. Check that it has free space.")
+            status = .problem(tr("This device couldn't save what came in. Check that it has free space."))
             return
         }
         isReady = true
@@ -197,11 +197,11 @@ final class CloudSync {
     }
 
     private static func explain(_ error: Error?) -> String {
-        guard let error = error as NSError? else { return "Couldn't reach your synced logs." }
+        guard let error = error as NSError? else { return tr("Couldn't reach your synced logs.") }
         if error.domain == "FIRFirestoreErrorDomain" && error.code == 7 {
-            return "The online database refused access. Its rules need to be published in Firebase."
+            return tr("The online database refused access. Its rules need to be published in Firebase.")
         }
-        return "Couldn't sync. \(error.localizedDescription)"
+        return tr("Couldn't sync. \(error.localizedDescription)")
     }
 
     // MARK: The note of what was last synced

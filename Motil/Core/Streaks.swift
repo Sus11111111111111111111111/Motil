@@ -8,9 +8,9 @@ struct Streak: Equatable {
     var next: Int? { Self.milestones.first { $0 > current } }
     var reached: [Int] { Self.milestones.filter { $0 <= longest } }
 
-    static func compute(_ data: AppData, now: Date = Date(), calendar: Calendar = .current) -> Streak {
+    static func compute(_ data: AppData, now: Date = Date(), calendar: Calendar = .app) -> Streak {
         var days = Set<Date>()
-        let dates = data.stools.map(\.date) + data.foods.map(\.date) + data.checkIns.map(\.date) + data.doses.map(\.date)
+        let dates = data.stools.map(\.date) + data.foods.map(\.date) + data.checkIns.map(\.date) + data.doses.map(\.date) + data.diaperLogs.map(\.date) + data.feedLogs.map(\.date)
         for d in dates where d <= now { days.insert(calendar.startOfDay(for: d)) }
         let today = calendar.startOfDay(for: now)
         let logged = days.contains(today)

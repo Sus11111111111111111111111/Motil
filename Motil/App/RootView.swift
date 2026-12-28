@@ -4,7 +4,14 @@ struct RootView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case today, food, trends, care
         var id: String { rawValue }
-        var title: String { rawValue.capitalized }
+        func title(baby: Bool) -> String {
+            switch self {
+            case .today: return tr("Today")
+            case .food: return baby ? tr("Feeding") : tr("Food")
+            case .trends: return tr("Trends")
+            case .care: return tr("Care")
+            }
+        }
     }
 
     @Environment(AppStore.self) private var store
@@ -14,13 +21,22 @@ struct RootView: View {
     var body: some View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "screen") {
-        case "medicines", "welcome", "about", "plan": OnboardingView()
+        case "medicines", "welcome", "about", "plan", "babypage": OnboardingView()
         case "settings": SettingsView()
         case "addfood": AddFoodView()
-        case "newfood": CreateFoodView(name: "Lentil soup")
+        case "newfood": CreateFoodView(name: tr("Lentil soup"))
         case "addcondition": AddConditionView()
         case "medicine": MedicationEditView(existing: store.data.medications.first)
         case "history": NavigationStack { HistoryView() }
+        case "lactose": NavigationStack { LactoseGuideView(start: 0) }
+        case "babysetup": BabySetupView(baby: Baby(birthDate: Day.adding(-120, to: Date())))
+        case "diaper":
+            if let baby = store.data.baby { DiaperView(log: DiaperLog(date: Date(), stool: .soft, color: .white), baby: baby) }
+        case "feed": FeedView(feed: FeedLog(date: Date(), kind: .bottle, milliliters: 120))
+        case "babycondition":
+            if let baby = store.data.baby, let first = store.data.babyCare.first { NavigationStack { BabyConditionView(baby: baby, conditionID: first.id) } }
+        case "babyhelp": NavigationStack { BabyWarningView() }
+        case "babyadd": if let baby = store.data.baby { AddBabyConditionView(baby: baby) }
         case "condition":
             if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
         default: main
@@ -31,24 +47,33 @@ struct RootView: View {
     }
 
     @ViewBuilder private var main: some View {
-        if store.data.profile.onboarded {
+        if store.data.isBabyMode || store.data.profile.onboarded {
             NavigationStack {
                 Group {
-                    switch tab {
-                    case .today: TodayView(openCare: { tab = .care })
-                    case .food: FoodView()
-                    case .trends: TrendsView()
-                    case .care: CareView()
+                    if store.data.isBabyMode, let baby = store.data.baby {
+                        switch tab {
+                        case .today: BabyTodayView(baby: baby, openCare: { tab = .care })
+                        case .food: BabyFeedingView(baby: baby)
+                        case .trends: BabyTrendsView(baby: baby)
+                        case .care: BabyCareView(baby: baby)
+                        }
+                    } else {
+                        switch tab {
+                        case .today: TodayView(openCare: { tab = .care })
+                        case .food: FoodView()
+                        case .trends: TrendsView()
+                        case .care: CareView()
+                        }
                     }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    TopBar(tab: $tab, name: store.data.profile.name, reading: reading) { showSettings = true }
+                    TopBar(tab: $tab, isBaby: store.data.isBabyMode, name: (store.data.isBabyMode ? store.data.baby?.name : nil) ?? store.data.profile.name, reading: reading) { showSettings = true }
                 }
                 .toolbar(.hidden, for: .navigationBar)
             }
             .sheet(isPresented: $showSettings) { SettingsView().panelSheet() }
-            .fullScreenCover(isPresented: flowShown) { FlowView() }
-            .dialog("Something went wrong", isPresented: noticeShown, message: store.notice ?? "", cancel: "OK")
+            .fullScreenCover(isPresented: flowShown) { FlowView().spoken() }
+            .dialog(tr("Something went wrong"), isPresented: noticeShown, message: store.notice ?? "", cancel: tr("OK"))
             #if DEBUG
             .task { openDebugScreen() }
             #endif
@@ -60,7 +85,8 @@ struct RootView: View {
     /// The live line in the corner of the iPad layout.
     private var reading: String {
         let streak = store.streak.current
-        return "\(Int(store.forecast().transitHours.rounded())) h transit · \(streak)-day streak"
+        if store.data.isBabyMode, let baby = store.data.baby { return tr("\(baby.age()) · \(streak)-day streak") }
+        return tr("\(Int(store.forecast().transitHours.rounded())) h transit · \(streak)-day streak")
     }
 
     private var flowShown: Binding<Bool> {
@@ -96,6 +122,7 @@ struct RootView: View {
 private struct TopBar: View {
     @Environment(\.layout) private var layout
     @Binding var tab: RootView.Tab
+    var isBaby: Bool
     var name: String
     var reading: String
     var openSettings: () -> Void
@@ -111,7 +138,7 @@ private struct TopBar: View {
             if layout != .phone { StatusPill(text: reading).frame(minHeight: 44) }
             Button(action: openSettings) { profile }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
+                .accessibilityLabel(tr("Settings"))
         }
         .frame(maxWidth: 1400)
         .frame(maxWidth: .infinity)
@@ -166,7 +193,7 @@ private struct TopBar: View {
         ForEach(RootView.Tab.allCases) { item in
             let on = item == tab
             Button { tab = item } label: {
-                Text(item.title)
+                Text(item.title(baby: isBaby))
                     .font(.app(.footnote, on ? .semibold : .medium))
                     .fixedSize()
                     .foregroundStyle(on ? Color.white : Theme.muted)

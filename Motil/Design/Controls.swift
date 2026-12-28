@@ -14,17 +14,31 @@ enum Debug {
     }
 }
 
+extension View {
+    /// Reads in the direction of the person's language, with its dates and numbers.
+    func spoken() -> some View {
+        environment(\.layoutDirection, Language.isArabic ? .rightToLeft : .leftToRight)
+            .environment(\.locale, Language.locale)
+    }
+
+    /// Scales, charts and drawings of the body run left to right in every language.
+    func scaleDirection() -> some View { environment(\.layoutDirection, .leftToRight) }
+}
+
 // MARK: - Icons
 
 /// An icon from the Lucide set in the asset catalog. It takes the color of the text around it and grows with it.
 struct Icon: View {
     var name: String
     var size: CGFloat
+    /// Points the other way in a right-to-left language.
+    var turns: Bool
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
 
-    init(_ name: String, size: CGFloat = 18) {
+    init(_ name: String, size: CGFloat = 18, turns: Bool = false) {
         self.name = name
         self.size = size
+        self.turns = turns || name.hasPrefix("chevron-") || name == "undo-2" || name == "log-out"
     }
 
     var body: some View {
@@ -33,6 +47,7 @@ struct Icon: View {
             .resizable()
             .scaledToFit()
             .frame(width: size * scale, height: size * scale)
+            .flipsForRightToLeftLayoutDirection(turns)
             .accessibilityHidden(true)
     }
 }
@@ -77,6 +92,7 @@ extension View {
     /// The panel that slides up over a page. Measures itself, so its contents fit the panel and not the window.
     func panelSheet() -> some View {
         WindowReader { self }
+            .spoken()
             .presentationCornerRadius(36)
             .presentationDragIndicator(.hidden)
             .presentationBackground(Theme.canvas)
@@ -113,7 +129,7 @@ private struct ScreenBar: ViewModifier {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(closes ? "Close" : "Back")
+                    .accessibilityLabel(closes ? tr("Close") : tr("Back"))
                 }
             }
             .frame(minWidth: 72, alignment: .leading)
@@ -187,7 +203,7 @@ struct DialogAction: Identifiable {
 
 extension View {
     /// A question that has to be answered before going on. Put it on the outermost view of a screen, so it covers everything.
-    func dialog(_ title: String, isPresented: Binding<Bool>, message: String = "", cancel: String = "Cancel", actions: [DialogAction] = []) -> some View {
+    func dialog(_ title: String, isPresented: Binding<Bool>, message: String = "", cancel: String = tr("Cancel"), actions: [DialogAction] = []) -> some View {
         overlay {
             ZStack {
                 if isPresented.wrappedValue {
@@ -363,7 +379,7 @@ struct SwitchRow: View {
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? tr("On") : tr("Off"))
         .accessibilityAddTraits(.isToggle)
         .accessibilityAction { isOn.toggle() }
     }
@@ -484,7 +500,7 @@ private struct OpenRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(value)
-        .accessibilityHint(isOpen ? "Closes the choices" : "Shows the choices")
+        .accessibilityHint(isOpen ? tr("Closes the choices") : tr("Shows the choices"))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -515,7 +531,7 @@ struct InputField: View {
             if icon != nil && !text.isEmpty {
                 Button { text = "" } label: { Icon("x", size: 15).foregroundStyle(.muted).frame(width: 32, height: 32) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
+                    .accessibilityLabel(tr("Clear"))
             }
         }
         .font(.app(.body))
@@ -547,10 +563,12 @@ struct Ruler: View {
         VStack(spacing: 4) {
             HStack {
                 step("minus", by: -1)
-                Text(label(value)).font(.numeral(numeral)).monospacedDigit().tracking(-1).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+                Text(label(value)).font(.numeral(numeral)).monospacedDigit().tracking(Typeface.tracking(-1)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
                 step("plus", by: 1)
             }
+            .scaleDirection()
             scale
+                .scaleDirection()
                 .frame(height: 46)
                 .contentShape(Rectangle())
                 .simultaneousGesture(slide)
@@ -652,6 +670,7 @@ struct ScaleSlider: View {
                         .onEnded { _ in isSliding = false })
             }
             .frame(height: 48)
+            .scaleDirection()
             HStack {
                 Text(low)
                 Spacer()
@@ -659,11 +678,12 @@ struct ScaleSlider: View {
             }
             .font(.mono(11))
             .foregroundStyle(.muted)
+            .scaleDirection()
         }
         .sensoryFeedback(.selection, trigger: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue("\(value) out of 10")
+        .accessibilityValue(tr("\(value) out of 10"))
         .accessibilityAdjustableAction { value = min(10, max(0, value + ($0 == .increment ? 1 : -1))) }
     }
 
@@ -699,8 +719,8 @@ struct DateRow: View {
             if isOpen {
                 if parts != .time { MonthView(date: limited, earliest: earliest, latest: latest) }
                 if parts != .date {
-                    Ruler(title: "Hour", value: part(.hour), range: 0...23, numeral: 30) { ClockTime(hour: $0, minute: 0).date.formatted(.dateTime.hour()) }
-                    Ruler(title: "Minute", value: part(.minute), range: 0...59, numeral: 30) { String(format: "%02d min", $0) }
+                    Ruler(title: tr("Hour"), value: part(.hour), range: 0...23, numeral: 30) { ClockTime(hour: $0, minute: 0).date.formatted(Language.dates.hour()) }
+                    Ruler(title: tr("Minute"), value: part(.minute), range: 0...59, numeral: 30) { tr("\(String(format: "%02d", $0)) min") }
                 }
             }
         }
@@ -708,9 +728,9 @@ struct DateRow: View {
 
     private var text: String {
         switch parts {
-        case .date: return date.formatted(date: .abbreviated, time: .omitted)
-        case .time: return date.formatted(date: .omitted, time: .shortened)
-        case .both: return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        case .date: return date.shown(date: .abbreviated, time: .omitted)
+        case .time: return date.shown(date: .omitted, time: .shortened)
+        case .both: return date.formatted(Language.dates.month(.abbreviated).day().hour().minute())
         }
     }
 
@@ -719,8 +739,8 @@ struct DateRow: View {
     }
 
     private func part(_ unit: Calendar.Component) -> Binding<Int> {
-        Binding(get: { Calendar.current.component(unit, from: date) }, set: { new in
-            let calendar = Calendar.current
+        Binding(get: { Calendar.app.component(unit, from: date) }, set: { new in
+            let calendar = Calendar.app
             let hour = unit == .hour ? new : calendar.component(.hour, from: date)
             let minute = unit == .minute ? new : calendar.component(.minute, from: date)
             if let changed = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date) { limited.wrappedValue = changed }
@@ -735,14 +755,14 @@ private struct MonthView: View {
     @State private var shown: Date?
 
     var body: some View {
-        let calendar = Calendar.current
+        let calendar = Calendar.app
         let month = shown ?? date
         let first = Month.start(of: month)
         VStack(spacing: 10) {
             HStack {
-                turn("chevron-left", "Previous month", by: -1, enabled: first > earliest)
-                Text(month.formatted(.dateTime.month(.wide).year())).font(.app(.headline)).frame(maxWidth: .infinity)
-                turn("chevron-right", "Next month", by: 1, enabled: Month.adding(1, to: first) <= latest)
+                turn("chevron-left", tr("Previous month"), by: -1, enabled: first > earliest)
+                Text(month.formatted(Language.dates.month(.wide).year())).font(.app(.headline)).frame(maxWidth: .infinity)
+                turn("chevron-right", tr("Next month"), by: 1, enabled: Month.adding(1, to: first) <= latest)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
                 ForEach(Array(Month.weekdays().enumerated()), id: \.offset) { _, name in
@@ -774,7 +794,7 @@ private struct MonthView: View {
         .disabled(!isAllowed)
         .opacity(isAllowed ? 1 : 0.28)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+        .accessibilityLabel(day.shown(date: .complete, time: .omitted))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

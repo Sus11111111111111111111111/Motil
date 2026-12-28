@@ -13,7 +13,7 @@ enum RecoveryStages {
     static func stages(for conditionID: String) -> [RecoveryStage] { byID[conditionID] ?? [] }
 
     /// The stage someone is probably in. Setbacks hold it back the same way they move the window.
-    static func currentIndex(_ condition: UserCondition, setbacks: Int, now: Date = Date(), calendar: Calendar = .current) -> Int? {
+    static func currentIndex(_ condition: UserCondition, setbacks: Int, now: Date = Date(), calendar: Calendar = .app) -> Int? {
         let list = stages(for: condition.conditionID)
         guard list.first?.fromDay != nil else { return nil }
         let day = max(0, Day.between(condition.startDate, now, calendar) - min(RecoveryEngine.maximumShift, setbacks))
@@ -23,7 +23,11 @@ enum RecoveryStages {
     private static func t(_ day: Int, _ title: String, _ detail: String) -> RecoveryStage { .init(title: title, detail: detail, fromDay: day) }
     private static func s(_ title: String, _ detail: String) -> RecoveryStage { .init(title: title, detail: detail, fromDay: nil) }
 
-    static let byID: [String: [RecoveryStage]] = [
+    private static let shown = PerLanguage {
+        english.mapValues { $0.map { RecoveryStage(title: tr(key: $0.title), detail: tr(key: $0.detail), fromDay: $0.fromDay) } }
+    }
+    static var byID: [String: [RecoveryStage]] { shown.value }
+    private static let english: [String: [RecoveryStage]] = [
         "hemorrhoids": [
             t(0, "Calm the flare", "Swelling and soreness are at their worst. Warm baths, soft stool and short visits help most."),
             t(3, "Easing", "Pain and itching should be fading. Keep the fiber going."),

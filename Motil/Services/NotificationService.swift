@@ -37,14 +37,14 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
         guard await requestPermission() else { return }
         if nudge < limit {
-            await add("session-nudge", "\(nudge) minutes", "Time to start wrapping up.", after: nudge)
+            await add("session-nudge", tr("\(nudge) minutes"), tr("Time to start wrapping up."), after: nudge)
         }
         // The alarm replaces this one. If it couldn't be set, the notification still comes.
         if !alarmSet {
-            await add("session-limit", "\(limit) minutes. Time to get up", "Long sits put pressure on the veins. You can always try again later.", after: limit)
+            await add("session-limit", tr("\(limit) minutes. Time to get up"), tr("Long sits put pressure on the veins. You can always try again later."), after: limit)
         }
         for i in 1...4 {
-            await add("session-over-\(i)", "Still sitting? \(limit + i * 5) minutes", "Stand up, stretch and end your session.", after: limit + i * 5)
+            await add("session-over-\(i)", tr("Still sitting? \(limit + i * 5) minutes"), tr("Stand up, stretch and end your session."), after: limit + i * 5)
         }
         if mine != generation { center.removePendingNotificationRequests(withIdentifiers: sessionIDs) }
     }
@@ -63,10 +63,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Daily reminders
 
-    private let nudges = [
-        "Small steps add up. A minute is enough.", "How is your plan going today?", "A quick check-in keeps your picture complete.",
-        "You've got this. One small step tonight.", "Missed a day? Today is a fine day to restart.",
-    ]
+    private var nudges: [String] { [
+        tr("Small steps add up. A minute is enough."), tr("How is your plan going today?"), tr("A quick check-in keeps your picture complete."),
+        tr("You've got this. One small step tonight."), tr("Missed a day? Today is a fine day to restart."),
+    ] }
 
     /// Rebuilds the log reminder and medicine reminders from the current data.
     func refresh(_ data: AppData, now: Date = Date()) async {
@@ -74,28 +74,28 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix("daily-") || $0.hasPrefix("med-") })
         guard await isAllowed() else { return }
 
-        let calendar = Calendar.current
-        if data.profile.remindersOn && data.profile.onboarded {
+        let calendar = Calendar.app
+        if data.profile.remindersOn && (data.profile.onboarded || data.baby != nil) {
             let streak = Streak.compute(data, now: now)
             for offset in 0..<7 {
                 // Skip today once something is logged.
-                if offset == 0 && streak.loggedToday { continue }
+                if offset == 0 && data.hasLogged(on: now) { continue }
                 let time = data.profile.reminderTime
                 let day = Day.adding(offset, to: now)
                 guard let when = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day), when > now else { continue }
                 let days = streak.current
-                let upNext = offset == 0 || (offset == 1 && streak.loggedToday)
-                let body = upNext && days >= 2 ? "Log today to keep your \(days)-day streak." : nudges[offset % nudges.count]
+                let upNext = offset == (streak.loggedToday ? 1 : 0)
+                let body = upNext && days >= 2 ? tr("Open Motil today to keep your \(days)-day streak.") : nudges[offset % nudges.count]
                 let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: when)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-                try? await center.add(UNNotificationRequest(identifier: "daily-\(offset)", content: content("Time to check in", body), trigger: trigger))
+                try? await center.add(UNNotificationRequest(identifier: "daily-\(offset)", content: content(tr("Time to check in"), body), trigger: trigger))
             }
         }
 
         let slots = Set(data.activeMedications.flatMap(\.times)).sorted().prefix(40)
         for slot in slots {
             let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: slot.hour, minute: slot.minute), repeats: true)
-            try? await center.add(UNNotificationRequest(identifier: "med-\(slot.key)", content: content("Medicine time", "Open Motil to see what's due and tick it off."), trigger: trigger))
+            try? await center.add(UNNotificationRequest(identifier: "med-\(slot.key)", content: content(tr("Medicine time"), tr("Open Motil to see what's due and tick it off.")), trigger: trigger))
         }
     }
 

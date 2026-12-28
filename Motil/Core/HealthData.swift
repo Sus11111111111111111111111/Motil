@@ -14,33 +14,33 @@ enum HealthMetric: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .sleep: return "Sleep"
-        case .steps: return "Steps"
-        case .exercise: return "Exercise"
-        case .energy: return "Active energy"
-        case .water: return "Water"
-        case .fiber: return "Fiber"
-        case .caffeine: return "Caffeine"
-        case .restingHeart: return "Resting heart rate"
-        case .variability: return "Heart rate variability"
-        case .breathing: return "Breathing rate"
-        case .temperature: return "Body temperature"
-        case .weight: return "Weight"
+        case .sleep: return tr("Sleep")
+        case .steps: return tr("Steps")
+        case .exercise: return tr("Exercise")
+        case .energy: return tr("Active energy")
+        case .water: return tr("Water")
+        case .fiber: return tr("Fiber")
+        case .caffeine: return tr("Caffeine")
+        case .restingHeart: return tr("Resting heart rate")
+        case .variability: return tr("Heart rate variability")
+        case .breathing: return tr("Breathing rate")
+        case .temperature: return tr("Body temperature")
+        case .weight: return tr("Weight")
         }
     }
     var unit: String {
         switch self {
         case .sleep: return "h"
-        case .steps: return "steps"
-        case .exercise: return "min"
-        case .energy: return "kcal"
-        case .water: return "L"
+        case .steps: return tr("steps")
+        case .exercise: return tr("min")
+        case .energy: return tr("kcal")
+        case .water: return tr("L")
         case .fiber: return "g"
         case .caffeine: return "mg"
-        case .restingHeart: return "bpm"
+        case .restingHeart: return tr("bpm")
         case .variability: return "ms"
-        case .breathing: return "/min"
-        case .temperature: return "°C"
+        case .breathing: return tr("/min")
+        case .temperature: return tr("°C")
         case .weight: return "kg"
         }
     }
@@ -57,7 +57,7 @@ struct HealthLink: Equatable, Identifiable {
 
 enum HealthInsights {
     /// Splits days at the person's own midpoint and compares the stools that followed.
-    static func links(_ days: [HealthDay], movements: [StoolLog], minimum: Int = 5, calendar: Calendar = .current) -> [HealthLink] {
+    static func links(_ days: [HealthDay], movements: [StoolLog], minimum: Int = 5, calendar: Calendar = .app) -> [HealthLink] {
         let byDay = Dictionary(days.map { ($0.day, $0) }, uniquingKeysWith: { $1 })
         return [HealthMetric.sleep, .steps, .exercise, .water, .fiber, .caffeine].compactMap { metric in
             let pairs: [(value: Double, typical: Bool)] = movements.compactMap { log in

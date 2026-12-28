@@ -65,6 +65,8 @@ enum Sync {
         data.water.sort { $0.date < $1.date }
         data.doses.sort { $0.date < $1.date }
         data.checkIns.sort { $0.date < $1.date }
+        data.diapers?.sort { $0.date < $1.date }
+        data.feeds?.sort { $0.date < $1.date }
     }
 
     /// Settings that depend on permissions given on one device stay on that device.
@@ -124,6 +126,10 @@ enum Sync {
         list("checkIn", \.checkIns, id: { $0.id.uuidString }),
         list("tick", \.planTicks, id: { $0.day + "." + $0.taskID }),
         list("dismissed", \.dismissedAlerts, id: { $0 }),
+        list("baby", \.babyList, id: { _ in "one" }),
+        list("diaper", \.diaperLogs, id: { $0.id.uuidString }),
+        list("feed", \.feedLogs, id: { $0.id.uuidString }),
+        list("babyCondition", \.babyCare, id: { $0.id.uuidString }),
     ]
 
     private static func list<T: Codable>(_ name: String, _ path: WritableKeyPath<AppData, [T]>, id: @escaping (T) -> String,

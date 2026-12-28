@@ -454,3 +454,115 @@ final class LookTests: XCTestCase {
         XCTAssertEqual(calendar.dateComponents([.day, .hour, .minute], from: moved), DateComponents(day: 3, hour: 14, minute: 5))
     }
 }
+
+final class BabyTests: XCTestCase {
+    private let cal = Calendar.app
+    private let now = Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 15))!
+    private func baby(days: Int, milk: Milk = .formula) -> Baby { Baby(birthDate: cal.date(byAdding: .day, value: -days, to: cal.startOfDay(for: now))!, milk: milk) }
+    private func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }
+    private func levels(_ log: DiaperLog, days: Int) -> [HealthAlert.Level] { BabyAlerts.alerts(for: log, baby: baby(days: days), calendar: cal).map(\.level) }
+
+    func testStagesFollowAge() {
+        XCTAssertEqual([0, 4, 5, 27, 28, 170, 200, 370, 1000].map { baby(days: $0).stage(at: now) },
+                       [.firstDays, .firstDays, .newborn, .newborn, .youngInfant, .youngInfant, .olderInfant, .toddler, .toddler])
+        XCTAssertFalse(Baby(birthDate: Baby.earliestBirth(now)).hasOutgrown(at: now))
+        XCTAssertTrue(baby(days: 1100).hasOutgrown(at: now))
+        XCTAssertEqual([0, 3, 9].map(BabyDay.expectedWet), [1, 4, 6])
+    }
+
+    func testOrdinaryDiapersStayQuiet() {
+        for stool in [BabyStool.loose, .soft] { for color in [BabyColor.mustard, .tan, .brown, .green] {
+            XCTAssertEqual(levels(DiaperLog(date: now, stool: stool, color: color), days: 60), [])
+        } }
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .meconium, color: .black), days: 1), [])
+        XCTAssertEqual(levels(DiaperLog(date: now), days: 60), [])
+    }
+
+    func testWarningSigns() {
+        XCTAssertEqual(levels(DiaperLog(date: now, signs: [.fever]), days: 40), [.emergency])
+        XCTAssertEqual(levels(DiaperLog(date: now, signs: [.fever]), days: 200), [.urgent])
+        XCTAssertEqual(levels(DiaperLog(date: now, signs: [.greenVomit]), days: 200), [.emergency])
+        XCTAssertEqual(levels(DiaperLog(date: now, signs: [.sleepy]), days: 200), [.emergency])
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .soft, blood: .mixed, signs: [.cryingBouts]), days: 250).max(), .emergency)
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .soft, color: .white), days: 30), [.urgent])
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .soft, color: .black), days: 30), [.urgent])
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .soft, blood: .streak), days: 30), [.urgent])
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .pellets), days: 10), [.urgent])
+        XCTAssertEqual(levels(DiaperLog(date: now, stool: .pellets), days: 100), [.advice])
+    }
+
+    func testPatterns() {
+        var data = AppData()
+        data.baby = baby(days: 100)
+        data.diaperLogs = [DiaperLog(date: ago(7)), DiaperLog(date: ago(7), stool: .soft)]
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal).map(\.title), [tr("No wet diaper for \(7) hours")])
+        data.diaperLogs = [DiaperLog(date: ago(40), stool: .soft)] // More likely forgotten than dry.
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal), [])
+        data.diaperLogs = (1...3).map { DiaperLog(date: ago(Double($0)), stool: .watery) }
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal).map(\.level), [.advice])
+        data.baby = baby(days: 50)
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal).map(\.level), [.urgent])
+        // A week between soft stools is fine at the breast, but not with formula at five weeks.
+        data.diaperLogs = [DiaperLog(date: ago(24 * 5), stool: .soft), DiaperLog(date: ago(1))]
+        data.baby = baby(days: 80, milk: .breast)
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal), [])
+        data.baby = baby(days: 35)
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal).map(\.level), [.urgent])
+        data.baby = baby(days: 3)
+        data.diaperLogs = [DiaperLog(date: ago(2))]
+        XCTAssertEqual(BabyAlerts.alerts(data, now: now, calendar: cal).map(\.level), [.urgent])
+    }
+
+    func testLactoseFollowsAge() {
+        let saved = UserCondition(conditionID: "baby-lactose-newborn", startDate: now)
+        XCTAssertEqual(BabyLibrary.info(for: saved, days: 10).id, "baby-lactose-newborn")
+        XCTAssertEqual(BabyLibrary.info(for: saved, days: 90).id, "baby-lactose-infant")
+        for days in [5, 90] { XCTAssertEqual(BabyLibrary.all(days: days).filter { $0.id.contains("lactose") }.count, 1) }
+        let own = UserCondition(conditionID: "lactose", startDate: now)
+        XCTAssertNotEqual(ConditionLibrary.info(for: own, minor: true).summary, ConditionLibrary.info(for: own).summary)
+        XCTAssertEqual(ConditionLibrary.all(minor: true).count, ConditionLibrary.all.count)
+    }
+
+    func testBabyLibraryIsComplete() {
+        XCTAssertEqual(Set(BabyLibrary.everything.map(\.id)).count, BabyLibrary.everything.count)
+        for info in BabyLibrary.everything + [ConditionLibrary.info(for: UserCondition(conditionID: "lactose", startDate: now), minor: true)] {
+            for task in info.tasks { XCTAssertTrue(BabyTasks.byID[task] != nil || CareTasks.byID[task] != nil, "\(info.id): \(task)") }
+            for source in info.sources { XCTAssertNotNil(Sources.byID[source], "\(info.id): \(source)") }
+            XCTAssertFalse(info.seeDoctor.isEmpty)
+        }
+        for source in BabyStage.sources { XCTAssertNotNil(Sources.byID[source]) }
+        for stage in BabyStage.allCases { for id in BabyTasks.basics(stage) { XCTAssertNotNil(BabyTasks.byID[id], id) } }
+        // Fruit isn't for a baby on milk alone.
+        let constipation = [UserCondition(conditionID: "baby-constipation", startDate: now)]
+        XCTAssertFalse(BabyTasks.plan(baby(days: 60), constipation, now: now).contains { $0.id == "baby-fruit" })
+        XCTAssertTrue(BabyTasks.plan(baby(days: 300), constipation, now: now).contains { $0.id == "baby-fruit" })
+    }
+
+    func testBabySyncsAndOldDataLoads() throws {
+        var data = AppData()
+        data.baby = baby(days: 20)
+        data.diaperLogs = [DiaperLog(date: ago(1), stool: .soft)]
+        data.feedLogs = [FeedLog(date: ago(2), kind: .bottle, milliliters: 90)]
+        data.babyCare = [UserCondition(conditionID: "baby-rash", startDate: ago(20))]
+        var other = AppData(), known: [String: String] = [:]
+        Sync.apply(Sync.records(data).map { SyncRecord(key: $0.key, json: $0.value) }, to: &other, known: &known)
+        XCTAssertEqual(other.baby?.birthDate, data.baby?.birthDate)
+        XCTAssertEqual(other.diaperLogs.count, 1); XCTAssertEqual(other.feedLogs.count, 1); XCTAssertEqual(other.babyCare.count, 1)
+        XCTAssertTrue(other.isBabyMode)
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(AppData())) as! [String: Any]
+        for key in ["baby", "diapers", "feeds", "babyConditions", "babyMode"] { json[key] = nil }
+        XCTAssertNoThrow(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: json)))
+    }
+
+    func testOpeningTheAppCountsOnceADay() {
+        var data = AppData()
+        XCTAssertFalse(data.countOpening(now: now, calendar: cal)) // Not set up yet.
+        data.profile.onboarded = true
+        XCTAssertTrue(data.countOpening(now: ago(24), calendar: cal))
+        XCTAssertTrue(data.countOpening(now: ago(2), calendar: cal))
+        XCTAssertFalse(data.countOpening(now: now, calendar: cal))
+        let streak = Streak.compute(data, now: now, calendar: cal)
+        XCTAssertEqual(streak.current, 2); XCTAssertTrue(streak.loggedToday)
+        XCTAssertFalse(data.hasLogged(on: now, cal)) // The evening reminder still comes.
+    }
+}

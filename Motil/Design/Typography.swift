@@ -1,9 +1,23 @@
 import SwiftUI
 
 /// The three typefaces of the design: Outfit for titles and numbers, Manrope for reading, Geist Mono for small labels.
+/// Arabic is set in IBM Plex Sans Arabic throughout, because none of the three has Arabic letters.
 /// All of them scale with the person's text size setting.
 enum Typeface {
+    static func arabic(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .ultraLight, .thin, .light: return "IBMPlexSansArabic-Light"
+        case .medium: return "IBMPlexSansArabic-Medium"
+        case .semibold, .bold, .heavy, .black: return "IBMPlexSansArabic-SemiBold"
+        default: return "IBMPlexSansArabic-Regular"
+        }
+    }
+
+    /// Arabic letters join up, so they can't be spaced out or squeezed.
+    static func tracking(_ value: CGFloat) -> CGFloat { Language.isArabic ? 0 : value }
+
     static func outfit(_ weight: Font.Weight) -> String {
+        if Language.isArabic { return arabic(weight) }
         switch weight {
         case .ultraLight, .thin, .light: return "Outfit-Light"
         case .medium, .semibold, .bold, .heavy, .black: return "Outfit-Medium"
@@ -12,6 +26,7 @@ enum Typeface {
     }
 
     static func manrope(_ weight: Font.Weight) -> String {
+        if Language.isArabic { return arabic(weight) }
         switch weight {
         case .medium: return "Manrope-Medium"
         case .semibold, .bold, .heavy, .black: return "Manrope-SemiBold"
@@ -52,12 +67,12 @@ extension Font {
 
     /// Small technical labels.
     static func mono(_ size: CGFloat = 11, medium: Bool = false) -> Font {
-        .custom(medium ? "GeistMono-Medium" : "GeistMono-Regular", size: size, relativeTo: .caption2)
+        .custom(Language.isArabic ? Typeface.arabic(medium ? .medium : .regular) : (medium ? "GeistMono-Medium" : "GeistMono-Regular"), size: size, relativeTo: .caption2)
     }
 
     /// Numerals. Sizes come straight from the design.
     static func numeral(_ size: CGFloat, light: Bool = false) -> Font {
-        .custom(light ? "Outfit-Light" : "Outfit-Regular", size: size, relativeTo: .title)
+        .custom(Typeface.outfit(light ? .light : .regular), size: size, relativeTo: .title)
     }
 }
 
@@ -69,7 +84,7 @@ struct MonoLabel: View {
     var body: some View {
         Text(text.uppercased())
             .font(.mono(11))
-            .tracking(1)
+            .tracking(Typeface.tracking(1))
             .foregroundStyle(color)
             .accessibilityLabel(text)
     }

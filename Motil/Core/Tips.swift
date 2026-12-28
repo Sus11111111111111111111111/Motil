@@ -10,7 +10,14 @@ struct Tip: Identifiable, Equatable {
 }
 
 enum Tips {
-    static let all: [Tip] = [
+    private static let shown = PerLanguage { english.map { item in
+        var item = item
+        item.title = tr(key: item.title)
+        item.body = tr(key: item.body)
+        return item
+    } }
+    static var all: [Tip] { shown.value }
+    private static let english: [Tip] = [
         Tip(id: "phone", title: "Scroll somewhere else", body: "In a 2025 study of 125 adults, phone users on the toilet had 46% higher odds of hemorrhoids. It shows a link, not proof, but shorter sits are an easy win.", context: .longSits, source: "phone"),
         Tip(id: "five", title: "Five minutes is plenty", body: "Colorectal surgeons suggest staying around 5 minutes and no more than 10. Nothing happening? Stand up and come back later.", context: .longSits, source: "sit"),
         Tip(id: "feet", title: "Lift your feet", body: "In a small study, a footstool made straining less common and emptying feel more complete.", context: .hard, source: "footstool"),
@@ -37,7 +44,7 @@ enum Tips {
     ]
 
     /// A tip that fits what has been happening. Changes daily, not on every refresh.
-    static func today(_ data: AppData, now: Date = Date(), calendar: Calendar = .current) -> Tip {
+    static func today(_ data: AppData, now: Date = Date(), calendar: Calendar = .app) -> Tip {
         var contexts: [Tip.Context] = []
         let recent = data.stools.filter { $0.date <= now }.sorted { $0.date > $1.date }.prefix(3)
         if recent.contains(where: { ($0.minutes ?? 0) > Double(data.profile.limitMinutes) }) { contexts.append(.longSits) }

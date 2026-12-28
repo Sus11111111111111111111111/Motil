@@ -98,28 +98,28 @@ struct TodayView: View {
     }
 
     private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let base = hour < 5 ? "Good night" : (hour < 12 ? "Good morning" : (hour < 18 ? "Good afternoon" : "Good evening"))
+        let hour = Calendar.app.component(.hour, from: Date())
+        let base = hour < 5 ? tr("Good night") : (hour < 12 ? tr("Good morning") : (hour < 18 ? tr("Good afternoon") : tr("Good evening")))
         let name = store.data.profile.name.trimmingCharacters(in: .whitespaces)
         return name.isEmpty ? base : "\(base), \(name)"
     }
 
     private var status: String {
-        let day = Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        guard let last = store.data.movements.last else { return "\(day) · Nothing logged yet" }
-        return "\(day) · Last movement \(Format.ago(last.date)), type \(last.form.rawValue)"
+        let day = Date().formatted(Language.dates.weekday(.abbreviated).day().month(.abbreviated))
+        guard let last = store.data.movements.last else { return tr("\(day) · Nothing logged yet") }
+        return tr("\(day) · Last movement \(Format.ago(last.date)), type \(last.form.rawValue)")
     }
 
     /// The design's four circles. The dark one is the main action of the whole app.
     private var orbs: some View {
         ZStack(alignment: .topLeading) {
-            Button { store.startSession() } label: { Orb(title: "Start", detail: "timer", symbol: "play", dark: true, size: 84) }
+            Button { store.startSession() } label: { Orb(title: tr("Start"), detail: tr("timer"), symbol: "play", dark: true, size: 84) }
                 .offset(x: 51, y: 0)
-            Button { store.newManualLog() } label: { Orb(title: "Log", detail: "by hand", symbol: "pencil-line") }
+            Button { store.newManualLog() } label: { Orb(title: tr("Log"), detail: tr("by hand"), symbol: "pencil-line") }
                 .offset(x: 0, y: 63)
-            Button { store.addWater(250) } label: { Orb(title: "Water", detail: "+250 ml", symbol: "droplet") }
+            Button { store.addWater(250) } label: { Orb(title: tr("Water"), detail: tr("+250 ml"), symbol: "droplet") }
                 .offset(x: 108, y: 63)
-            Button { addingFood = true } label: { Orb(title: "Food", detail: "add", symbol: "utensils") }
+            Button { addingFood = true } label: { Orb(title: tr("Food"), detail: tr("add"), symbol: "utensils") }
                 .offset(x: 54, y: 118)
         }
         .buttonStyle(.plain)
@@ -131,8 +131,8 @@ struct TodayView: View {
         let minutes = Insights.inRange(store.data, days: 7).compactMap(\.minutes)
         let limit = Double(store.data.profile.limitMinutes)
         return NavigationLink { HistoryView() } label: {
-            ReadingTile(title: "Toilet time", wash: .rose, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
-                        caption: minutes.isEmpty ? "No timed visits yet" : ((minutes.max() ?? 0) > limit ? "Average. Longest \(Int((minutes.max() ?? 0).rounded())) min" : "Average, all under \(Int(limit)) min"),
+            ReadingTile(title: tr("Toilet time"), wash: .rose, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : tr("min"),
+                        caption: minutes.isEmpty ? tr("No timed visits yet") : ((minutes.max() ?? 0) > limit ? tr("Average. Longest \(Int((minutes.max() ?? 0).rounded())) min") : tr("Average, all under \(Int(limit)) min")),
                         opens: true) { SpikeTrace(values: Array(minutes.suffix(5))) }
         }
         .buttonStyle(.plain)
@@ -141,20 +141,20 @@ struct TodayView: View {
     @ViewBuilder private var intakeTiles: some View {
         let profile = store.data.profile
         let fiber = store.fiberToday, water = store.waterToday
-        ReadingTile(title: "Fiber today", wash: .periwinkle, value: Format.number(fiber), unit: "g",
-                    caption: fiber >= profile.fiberGoal ? "Goal reached" : "of \(Int(profile.fiberGoal)) g goal") { Coils(progress: fiber / profile.fiberGoal) }
-        ReadingTile(title: "Water today", wash: .aqua, value: Format.number(water / 1000), unit: "L",
-                    caption: water >= profile.waterGoal ? "Goal reached" : "of \(Format.number(profile.waterGoal / 1000)) L goal") { Contours(progress: water / profile.waterGoal) }
+        ReadingTile(title: tr("Fiber today"), wash: .periwinkle, value: Format.number(fiber), unit: "g",
+                    caption: fiber >= profile.fiberGoal ? tr("Goal reached") : tr("of \(Int(profile.fiberGoal)) g goal")) { Coils(progress: fiber / profile.fiberGoal) }
+        ReadingTile(title: tr("Water today"), wash: .aqua, value: Format.number(water / 1000), unit: tr("L"),
+                    caption: water >= profile.waterGoal ? tr("Goal reached") : tr("of \(Format.number(profile.waterGoal / 1000)) L goal")) { Contours(progress: water / profile.waterGoal) }
     }
 
     private var streakRow: some View {
         let streak = store.streak
         return HStack {
-            StatusPill(text: streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak", dot: streak.loggedToday ? Color(hex: 0x22B07D) : Theme.coral)
-                .accessibilityLabel("\(streak.current)-day streak. \(streak.loggedToday ? "Logged today." : "Not logged yet today.")")
+            StatusPill(text: streak.current == 1 ? tr("1-day streak") : tr("\(streak.current)-day streak"), dot: streak.loggedToday ? Color(hex: 0x22B07D) : Theme.coral)
+                .accessibilityLabel(tr("\(streak.current)-day streak. \(streak.loggedToday ? tr("Today counts.") : tr("Today doesn't count yet."))"))
             Spacer(minLength: 8)
-            if !streak.loggedToday {
-                Button("Nothing today") { store.checkIn() }.buttonStyle(QuietButtonStyle())
+            if !store.data.hasLogged(on: Date()) {
+                Button(tr("Nothing today")) { store.checkIn() }.buttonStyle(QuietButtonStyle())
             }
         }
     }
@@ -162,7 +162,7 @@ struct TodayView: View {
     @ViewBuilder private var recovery: some View {
         if let condition = store.data.activeConditions.first {
             NavigationLink { ConditionView(conditionID: condition.id) } label: {
-                RecoveryStrip(condition: condition, link: "Details")
+                RecoveryStrip(condition: condition, link: tr("Details"))
             }
             .buttonStyle(.plain)
         }
@@ -170,13 +170,13 @@ struct TodayView: View {
 
     @ViewBuilder private var week: some View {
         if let score = GutScore.compute(store.data) {
-            DialCard(caption: "Your week", note: "7 days", progress: Double(score.total) / 100, value: "\(score.total)", unit: "/100",
+            DialCard(caption: tr("Your week"), note: tr("7 days"), progress: Double(score.total) / 100, value: "\(score.total)", unit: "/100",
                      low: "0", high: "100", footer: score.label)
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
-                    PanelTitle(text: "Your week")
-                    Text("Log \(GutScore.minimumLogs) movements in a week to see your form, time, ease and rhythm in one score.")
+                    PanelTitle(text: tr("Your week"))
+                    Text(tr("Log \(GutScore.minimumLogs) movements in a week to see your form, time, ease and rhythm in one score."))
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                 }
             }
@@ -187,7 +187,7 @@ struct TodayView: View {
         if let score = GutScore.compute(store.data) {
             Card {
                 VStack(alignment: .leading, spacing: 16) {
-                    PanelTitle(text: "What makes it up")
+                    PanelTitle(text: tr("What makes it up"))
                     let weakest = score.parts.min { $0.value < $1.value }
                     ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, part in
                         SpectrumRow(name: part.name, progress: part.value, value: "\(Int((part.value * 100).rounded()))%",
@@ -213,12 +213,13 @@ struct GutHero: View {
                     GeometryReader { geo in
                         let w = geo.size.width, h = geo.size.height
                         FocusRings().frame(width: 96, height: 96).position(x: w * 0.585, y: h * 0.70)
-                        pin("Next up", tint: Theme.coral).position(x: w * 0.80, y: h * 0.655)
+                        pin(tr("Next up"), tint: Theme.coral).position(x: w * 0.80, y: h * 0.655)
                         marker(tint: Theme.sky).position(x: w * 0.275, y: h * 0.42)
-                        pin("\(Int(forecast.transitHours.rounded())) h transit", tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
+                        pin(tr("\(Int(forecast.transitHours.rounded())) h transit"), tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
                         marker(tint: Theme.ink).position(x: w * 0.615, y: h * 0.165)
-                        pin("Stomach", tint: Theme.ink).position(x: w * 0.79, y: h * 0.135)
+                        pin(tr("Stomach"), tint: Theme.ink).position(x: w * 0.79, y: h * 0.135)
                     }
+                    .scaleDirection()
                 }
                 .padding(.bottom, 74)
             readout
@@ -226,15 +227,15 @@ struct GutHero: View {
         .padding(.horizontal, layout == .phone ? -16 : 0)
         .padding(.top, layout == .wide ? -30 : -14)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.rawValue) confidence.")
+        .accessibilityLabel(tr("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.title) confidence."))
         .accessibilityAddTraits(.isButton)
     }
 
     private var readout: some View {
         VStack(spacing: 8) {
-            MonoLabel(text: "Your next stool", color: Theme.ink.opacity(0.7))
-            BigNumber(value: "Type \(forecast.form.rawValue)", size: 60)
-            StatusPill(text: "\(forecast.headline) · \(forecast.confidence.rawValue.lowercased()) confidence")
+            MonoLabel(text: tr("Your next stool"), color: Theme.ink.opacity(0.7))
+            BigNumber(value: tr("Type \(forecast.form.rawValue)"), size: 60)
+            StatusPill(text: tr("\(forecast.headline) · \(forecast.confidence.title.lowercased()) confidence"))
         }
         .padding(.horizontal, 24)
         .background {
@@ -295,7 +296,7 @@ struct PlanCard: View {
         let cheer = Cheer.today(store.data)
         Card {
             VStack(alignment: .leading, spacing: 16) {
-                PanelTitle(text: "Your plan today", note: "\(steps.count - left.count) of \(steps.count)")
+                PanelTitle(text: tr("Your plan today"), note: tr("\(steps.count - left.count) of \(steps.count)"))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(cheer.title).font(.app(.title3))
                     Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
@@ -304,7 +305,7 @@ struct PlanCard: View {
                 ForEach(left.prefix(2)) { step in
                     Button { store.toggleTask(step) } label: { TaskRow(task: step, done: false) }.buttonStyle(.plain)
                 }
-                Button(left.isEmpty ? "All done. See the plan" : "See the whole plan", action: open).buttonStyle(QuietButtonStyle())
+                Button(left.isEmpty ? tr("All done. See the plan") : tr("See the whole plan"), action: open).buttonStyle(QuietButtonStyle())
             }
         }
         .sensoryFeedback(.success, trigger: left.count)
@@ -325,13 +326,13 @@ struct WeekDots: View {
                         if done { Icon("check", size: 14).foregroundStyle(.white) }
                     }
                     .frame(width: 28, height: 28)
-                    Text(date.formatted(.dateTime.weekday(.narrow))).font(.mono(11)).foregroundStyle(.muted)
+                    Text(date.formatted(Language.dates.weekday(.narrow))).font(.mono(11)).foregroundStyle(.muted)
                 }
                 .frame(maxWidth: .infinity)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Plan steps done on \(days.filter { $0 }.count) of the last 7 days")
+        .accessibilityLabel(tr("Plan steps done on \(days.filter { $0 }.count) of the last 7 days"))
     }
 }
 
@@ -340,7 +341,7 @@ struct TipCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                MonoLabel(text: "Tip")
+                MonoLabel(text: tr("Tip"))
                 Text(tip.title).font(.app(.headline))
                 Text(tip.body).font(.app(.subheadline)).foregroundStyle(.muted)
                 if let source = tip.source.flatMap({ Sources.byID[$0] }), let url = URL(string: source.url) {
@@ -361,12 +362,12 @@ struct RecoveryStrip: View {
         let status = RecoveryEngine.status(condition, data: store.data)
         let logs = Array(store.data.stools.filter { $0.date <= Date() }.sorted { $0.date < $1.date }.suffix(14))
         let hardest = logs.indices.max { load(logs[$0]) < load(logs[$1]) }
-        StripCard(title: condition.displayName, tag: "Day \(Day.between(condition.startDate, Date()) + 1)", footer: footer(status), link: link) {
-            TraceStrip(topName: "Pain", bottomName: "Effort", top: logs.map { Double($0.pain) / 10 }, bottom: logs.map { Double($0.effort) / 10 },
+        StripCard(title: condition.displayName, tag: tr("Day \(Day.between(condition.startDate, Date()) + 1)"), footer: footer(status), link: link) {
+            TraceStrip(topName: tr("Pain"), bottomName: tr("Effort"), top: logs.map { Double($0.pain) / 10 }, bottom: logs.map { Double($0.effort) / 10 },
                        focus: hardest.flatMap { load(logs[$0]) > 0 ? $0 : nil })
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(condition.displayName), day \(Day.between(condition.startDate, Date()) + 1). \(footer(status)). Last 7 days: \(status.trend.rawValue).")
+        .accessibilityLabel(tr("\(condition.displayName), day \(Day.between(condition.startDate, Date()) + 1). \(footer(status)). Last 7 days: \(status.trend.title)."))
     }
 
     private func load(_ log: StoolLog) -> Int { log.pain + log.effort }
@@ -381,13 +382,13 @@ extension RecoveryStatus {
     var headline: String {
         switch kind {
         case .window(_, _, _, let left):
-            if left.upperBound == 0 { return "Expected to settle about now" }
-            if left.lowerBound == left.upperBound { return left.lowerBound == 1 ? "1 day to go" : "\(left.lowerBound) days to go" }
-            if left.lowerBound == 0 { return left.upperBound == 1 ? "Up to 1 more day" : "Up to \(left.upperBound) more days" }
-            return "\(left.lowerBound) to \(left.upperBound) days to go"
-        case .overdue: return "Taking longer than usual"
-        case .calm(let days, _): return days == 1 ? "1 calm day" : "\(days) calm days"
-        case .none: return "Tracking with you"
+            if left.upperBound == 0 { return tr("Expected to settle about now") }
+            if left.lowerBound == left.upperBound { return left.lowerBound == 1 ? tr("1 day to go") : tr("\(left.lowerBound) days to go") }
+            if left.lowerBound == 0 { return left.upperBound == 1 ? tr("Up to 1 more day") : tr("Up to \(left.upperBound) more days") }
+            return tr("\(left.lowerBound) to \(left.upperBound) days to go")
+        case .overdue: return tr("Taking longer than usual")
+        case .calm(let days, _): return days == 1 ? tr("1 calm day") : tr("\(days) calm days")
+        case .none: return tr("Tracking with you")
         }
     }
 }

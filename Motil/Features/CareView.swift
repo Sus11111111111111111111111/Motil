@@ -20,18 +20,18 @@ struct CareView: View {
     var body: some View {
         Page(fills: true) {
             HStack(alignment: .bottom) {
-                PageHeader(title: "Care", detail: "Your plan, your medicines, your recovery")
+                PageHeader(title: tr("Care"), detail: tr("Your plan, your medicines, your recovery"))
                 Spacer(minLength: 8)
-                RoundButton(symbol: isAdding ? "x" : "plus", label: isAdding ? "Close" : "Add") {
+                RoundButton(symbol: isAdding ? "x" : "plus", label: isAdding ? tr("Close") : tr("Add")) {
                     withAnimation(.easeOut(duration: 0.2)) { isAdding.toggle() }
                 }
             }
             if isAdding {
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
-                        ActionRow("Add condition", icon: "heart-pulse") { isAdding = false; sheet = .addCondition }
+                        ActionRow(tr("Add condition"), icon: "heart-pulse") { isAdding = false; sheet = .addCondition }
                         Hairline()
-                        ActionRow("Add medicine", icon: "pill") { isAdding = false; sheet = .medication(nil) }
+                        ActionRow(tr("Add medicine"), icon: "pill") { isAdding = false; sheet = .medication(nil) }
                     }
                 }
                 .transition(.opacity)
@@ -50,7 +50,7 @@ struct CareView: View {
                     planSection
                 }
             }
-            Text("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician.")
+            Text(tr("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician."))
                 .font(.app(.footnote)).foregroundStyle(.muted)
         }
         .sheet(item: $sheet) { sheet in
@@ -66,29 +66,29 @@ struct CareView: View {
         if active.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    PanelTitle(text: "Anything you're dealing with?")
-                    Text("Add a condition to get a plan made for it, a recovery timeline and medicine reminders.")
+                    PanelTitle(text: tr("Anything you're dealing with?"))
+                    Text(tr("Add a condition to get a plan made for it, a recovery timeline and medicine reminders."))
                         .font(.app(.subheadline)).foregroundStyle(.muted)
-                    Button("Add condition") { sheet = .addCondition }.buttonStyle(QuietButtonStyle())
+                    Button(tr("Add condition")) { sheet = .addCondition }.buttonStyle(QuietButtonStyle())
                 }
             }
         }
         ForEach(active) { condition in
             NavigationLink { ConditionView(conditionID: condition.id) } label: {
-                RecoveryStrip(condition: condition, link: "Details")
+                RecoveryStrip(condition: condition, link: tr("Details"))
             }
             .buttonStyle(.plain)
         }
     }
 
     @ViewBuilder private var medicines: some View {
-        SectionTitle(text: "Medicines")
+        SectionTitle(text: tr("Medicines"))
         let meds = store.data.activeMedications
         if meds.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Add what you take to get reminders, how-to tips and safety notes.").font(.app(.subheadline)).foregroundStyle(.muted)
-                    Button("Add medicine") { sheet = .medication(nil) }.buttonStyle(QuietButtonStyle())
+                    Text(tr("Add what you take to get reminders, how-to tips and safety notes.")).font(.app(.subheadline)).foregroundStyle(.muted)
+                    Button(tr("Add medicine")) { sheet = .medication(nil) }.buttonStyle(QuietButtonStyle())
                 }
             }
         }
@@ -100,10 +100,10 @@ struct CareView: View {
         let done = plan.steps.filter { store.isTicked($0) }.count
         let cheer = Cheer.today(store.data)
         return VStack(alignment: .leading, spacing: Theme.gap) {
-            SectionTitle(text: "Today's plan")
+            SectionTitle(text: tr("Today's plan"))
             Card {
                 VStack(alignment: .leading, spacing: 18) {
-                    PanelTitle(text: cheer.title, note: "\(done) of \(plan.steps.count)")
+                    PanelTitle(text: cheer.title, note: tr("\(done) of \(plan.steps.count)"))
                     Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
                     WeekDots(days: Cheer.activeDays(store.data))
                     ForEach(PlanMoment.allCases) { moment in
@@ -117,7 +117,7 @@ struct CareView: View {
                             }
                         }
                     }
-                    if done == plan.steps.count { Text("All done today. Your body has what it needs.").font(.app(.subheadline, .semibold)) }
+                    if done == plan.steps.count { Text(tr("All done today. Your body has what it needs.")).font(.app(.subheadline, .semibold)) }
                     PlanNote(minor: plan.forMinor)
                 }
             }
@@ -126,18 +126,20 @@ struct CareView: View {
     }
 
     @ViewBuilder private var learn: some View {
-        SectionTitle(text: "Learn")
+        SectionTitle(text: tr("Learn"))
         learnLinks
     }
 
     private var learnLinks: some View {
         Card {
             VStack(spacing: 16) {
-                NavigationLink { TipsView() } label: { row("All tips", "lightbulb") }
+                NavigationLink { TipsView() } label: { row(tr("All tips"), "lightbulb") }
                 Hairline()
-                NavigationLink { WarningGuideView() } label: { row("When to see a doctor", "stethoscope") }
+                NavigationLink { WarningGuideView() } label: { row(tr("When to see a doctor"), "stethoscope") }
                 Hairline()
-                NavigationLink { SourcesView() } label: { row("Where our facts come from", "library") }
+                NavigationLink { LactoseGuideView(start: store.data.profile.isMinor ? 2 : 3) } label: { row(tr("Lactose intolerance by age"), "milk") }
+                Hairline()
+                NavigationLink { SourcesView() } label: { row(tr("Where our facts come from"), "library") }
             }
             .buttonStyle(.plain)
         }
@@ -158,8 +160,8 @@ struct PlanNote: View {
     var minor: Bool
     var body: some View {
         Text(minor
-             ? "Follow this plan together with a parent or guardian, and show it to your doctor. Check with a doctor or pharmacist before any medicine, creams included."
-             : "This plan supports your treatment and doesn't replace it. If your clinician told you something different, follow them.")
+             ? tr("Follow this plan together with a parent or guardian, and show it to your doctor. Check with a doctor or pharmacist before any medicine, creams included.")
+             : tr("This plan supports your treatment and doesn't replace it. If your clinician told you something different, follow them."))
             .font(.app(.footnote)).foregroundStyle(.muted)
     }
 }
@@ -214,12 +216,12 @@ private struct MedicationCard: View {
                         }
                     }
                     Spacer()
-                    Button("Edit", action: edit).buttonStyle(QuietButtonStyle())
+                    Button(tr("Edit"), action: edit).buttonStyle(QuietButtonStyle())
                 }
                 if med.times.isEmpty {
-                    Button("Log a dose now") { store.toggleDose(med, slot: nil) }.buttonStyle(QuietButtonStyle())
+                    Button(tr("Log a dose now")) { store.toggleDose(med, slot: nil) }.buttonStyle(QuietButtonStyle())
                     if let last = store.data.doses.filter({ $0.medicationID == med.id }).map(\.date).max() {
-                        Text("Last taken \(Format.ago(last))").font(.app(.footnote)).foregroundStyle(.muted)
+                        Text(tr("Last taken \(Format.ago(last))")).font(.app(.footnote)).foregroundStyle(.muted)
                     }
                 } else {
                     FlowLayout {
@@ -230,13 +232,13 @@ private struct MedicationCard: View {
                         }
                     }
                     if week.due > 0 {
-                        Text("\(week.taken) of \(week.due) doses in the last 7 days").font(.app(.footnote)).foregroundStyle(.muted)
+                        Text(tr("\(week.taken) of \(week.due) doses in the last 7 days")).font(.app(.footnote)).foregroundStyle(.muted)
                     }
                 }
                 if let notice = store.data.courseNotice(med) { Text(notice).font(.app(.footnote, .medium)) }
                 if let info {
                     NavigationLink { MedicationInfoView(info: info) } label: {
-                        IconText("How to use and what to watch for", icon: "info").font(.app(.subheadline)).frame(minHeight: 36)
+                        IconText(tr("How to use and what to watch for"), icon: "info").font(.app(.subheadline)).frame(minHeight: 36)
                     }
                     .buttonStyle(.plain)
                 }
@@ -246,10 +248,10 @@ private struct MedicationCard: View {
 }
 
 extension ClockTime {
-    var date: Date { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date() }
-    var label: String { date.formatted(date: .omitted, time: .shortened) }
+    var date: Date { Calendar.app.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date() }
+    var label: String { date.shown(date: .omitted, time: .shortened) }
     init(_ date: Date) {
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let parts = Calendar.app.dateComponents([.hour, .minute], from: date)
         self.init(hour: parts.hour ?? 8, minute: parts.minute ?? 0)
     }
 }
@@ -260,13 +262,13 @@ struct MedicationInfoView: View {
     var body: some View {
         Page {
             Text(info.purpose).foregroundStyle(.muted)
-            SectionTitle(text: "How to use it")
+            SectionTitle(text: tr("How to use it"))
             Card { BulletList(items: info.howTo, symbol: "check", tint: Theme.good) }
-            SectionTitle(text: "Watch out for")
+            SectionTitle(text: tr("Watch out for"))
             Card { BulletList(items: info.caution, symbol: "triangle-alert", tint: Theme.warn) }
-            Text("General label information. Your prescriber's or pharmacist's instructions come first.").font(.app(.footnote)).foregroundStyle(.muted)
+            Text(tr("General label information. Your prescriber's or pharmacist's instructions come first.")).font(.app(.footnote)).foregroundStyle(.muted)
             if !info.sources.isEmpty {
-                SectionTitle(text: "Sources")
+                SectionTitle(text: tr("Sources"))
                 Card { SourceLinks(ids: info.sources) }
             }
         }
@@ -284,14 +286,14 @@ struct ConditionView: View {
     var body: some View {
         Page(fills: true) {
             if let condition = store.data.conditions.first(where: { $0.id == conditionID }) {
-                let info = ConditionLibrary.info(for: condition)
+                let info = ConditionLibrary.info(for: condition, minor: store.data.profile.isMinor)
                 let status = RecoveryEngine.status(condition, data: store.data)
                 Text(info.summary).foregroundStyle(.muted).padding(.horizontal, 6)
                 TwoColumns {
                 RecoveryStrip(condition: condition)
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
-                        PanelTitle(text: "How it's going", note: status.trend.rawValue.lowercased())
+                        PanelTitle(text: tr("How it's going"), note: status.trend.title.lowercased())
                         Text(status.message).font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                 }
@@ -299,22 +301,26 @@ struct ConditionView: View {
                 timeline(condition, info, status)
                 } trailing: {
                 StagesCard(condition: condition, setbacks: status.setbacks)
-                SectionTitle(text: "Medicines")
+                SectionTitle(text: tr("Medicines"))
                 Card {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Using a cream, antiseptic or other medicine for this? Add it to get directions, warnings and reminders.")
+                        Text(tr("Using a cream, antiseptic or other medicine for this? Add it to get directions, warnings and reminders."))
                             .font(.app(.subheadline)).foregroundStyle(.muted)
-                        Button("Add medicine") { addingMedicine = true }.buttonStyle(QuietButtonStyle())
+                        Button(tr("Add medicine")) { addingMedicine = true }.buttonStyle(QuietButtonStyle())
                     }
                 }
-                SectionTitle(text: "See a doctor if")
+                if !info.tips.isEmpty {
+                    SectionTitle(text: tr("What helps"))
+                    Card { BulletList(items: info.tips, symbol: "check", tint: Theme.good) }
+                }
+                SectionTitle(text: tr("See a doctor if"))
                 Card { BulletList(items: info.seeDoctor, symbol: "stethoscope", tint: Theme.bad) }
                 if !info.sources.isEmpty {
-                    SectionTitle(text: "Sources")
+                    SectionTitle(text: tr("Sources"))
                     Card { SourceLinks(ids: info.sources) }
                 }
                 }
-                Button("Mark as resolved") {
+                Button(tr("Mark as resolved")) {
                     var c = condition
                     c.resolvedDate = Date()
                     dismiss()
@@ -322,13 +328,13 @@ struct ConditionView: View {
                 }
                 .buttonStyle(QuietButtonStyle())
                 .frame(maxWidth: .infinity)
-                Button("Remove") { confirmDelete = true }.buttonStyle(.plain).font(.app(.subheadline, .medium)).foregroundStyle(Theme.bad).frame(maxWidth: .infinity, minHeight: 44)
+                Button(tr("Remove")) { confirmDelete = true }.buttonStyle(.plain).font(.app(.subheadline, .medium)).foregroundStyle(Theme.bad).frame(maxWidth: .infinity, minHeight: 44)
             }
         }
         .screen(store.data.conditions.first { $0.id == conditionID }?.displayName ?? "")
         .sheet(isPresented: $addingMedicine) { MedicationEditView(existing: nil).panelSheet() }
-        .dialog("Remove this condition?", isPresented: $confirmDelete, message: "Your stool logs stay.", actions: [
-            DialogAction(title: "Remove", destructive: true) { dismiss(); store.deleteCondition(conditionID) },
+        .dialog(tr("Remove this condition?"), isPresented: $confirmDelete, message: tr("Your stool logs stay."), actions: [
+            DialogAction(title: tr("Remove"), destructive: true) { dismiss(); store.deleteCondition(conditionID) },
         ])
     }
 
@@ -336,21 +342,21 @@ struct ConditionView: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 if case .window(let earliest, let latest, _, _) = status.kind {
-                    ValueRow(status.fromClinician ? "Your clinician's date" : "Usual window",
-                             earliest == latest ? latest.formatted(date: .abbreviated, time: .omitted)
-                             : "\(earliest.formatted(.dateTime.month().day())) to \(latest.formatted(.dateTime.month().day()))")
+                    ValueRow(status.fromClinician ? tr("Your clinician's date") : tr("Usual window"),
+                             earliest == latest ? latest.shown(date: .abbreviated, time: .omitted)
+                             : tr("\(earliest.formatted(Language.dates.month().day())) to \(latest.formatted(Language.dates.month().day()))"))
                 }
-                ValueRow("Last 7 days", status.trend.rawValue)
-                if status.setbacks > 0 { ValueRow("Setback days", "\(status.setbacks)") }
+                ValueRow(tr("Last 7 days"), status.trend.title)
+                if status.setbacks > 0 { ValueRow(tr("Setback days"), "\(status.setbacks)") }
                 Text(info.courseNote).font(.app(.subheadline)).foregroundStyle(.muted)
                 if case .heals = info.course, !status.fromClinician {
-                    Text("This is how long it takes most people, not a promise. Days with hard stool, bleeding or heavy straining each move the window back a day. That is the app's rule of thumb.")
+                    Text(tr("This is how long it takes most people, not a promise. Days with hard stool, bleeding or heavy straining each move the window back a day. That is the app's rule of thumb."))
                         .font(.app(.footnote)).foregroundStyle(.muted)
                 }
                 Hairline()
-                DateRow(info.course == .ongoing ? "Since" : "Started", date: binding(condition, \.startDate), to: Date())
+                DateRow(info.course == .ongoing ? tr("Since") : tr("Started"), date: binding(condition, \.startDate), to: Date())
                 if info.course != .ongoing {
-                    SwitchRow("My clinician gave me a date", isOn: Binding(
+                    SwitchRow(tr("My clinician gave me a date"), isOn: Binding(
                         get: { condition.clinicianDate != nil },
                         set: { on in
                             var c = condition
@@ -358,7 +364,7 @@ struct ConditionView: View {
                             store.save(c)
                         }))
                     if let date = condition.clinicianDate {
-                        DateRow("Expected recovery", date: Binding(
+                        DateRow(tr("Expected recovery"), date: Binding(
                             get: { date },
                             set: { var c = condition; c.clinicianDate = $0; store.save(c) }), from: condition.startDate)
                     }
@@ -378,11 +384,11 @@ struct MinorNote: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                PanelTitle(text: "If you're under 18")
-                Text("Timing here comes mostly from adults, so your doctor may expect something different. Go through this page with a parent or guardian.")
+                PanelTitle(text: tr("If you're under 18"))
+                Text(tr("Timing here comes mostly from adults, so your doctor may expect something different. Go through this page with a parent or guardian."))
                     .font(.app(.subheadline)).foregroundStyle(.muted)
                 if ["warts", "sti"].contains(conditionID) {
-                    Text("Please see a doctor about this one. If anyone has touched you in a way that felt wrong, it isn't your fault. Tell the doctor or an adult you trust.")
+                    Text(tr("Please see a doctor about this one. If anyone has touched you in a way that felt wrong, it isn't your fault. Tell the doctor or an adult you trust."))
                         .font(.app(.subheadline))
                 }
             }
@@ -399,14 +405,14 @@ private struct StagesCard: View {
         let stages = RecoveryStages.stages(for: condition.conditionID)
         let current = RecoveryStages.currentIndex(condition, setbacks: setbacks)
         if !stages.isEmpty {
-            SectionTitle(text: current == nil ? "Steps to recovery" : "Your recovery stages")
+            SectionTitle(text: current == nil ? tr("Steps to recovery") : tr("Your recovery stages"))
             Card {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(Array(stages.enumerated()), id: \.element.id) { index, stage in
                         row(stage, index: index, current: current)
                     }
                     if current != nil {
-                        Text("Based on typical timing. How you feel, and what your clinician sees, matters more.").font(.app(.footnote)).foregroundStyle(.muted)
+                        Text(tr("Based on typical timing. How you feel, and what your clinician sees, matters more.")).font(.app(.footnote)).foregroundStyle(.muted)
                     }
                 }
             }
@@ -427,13 +433,13 @@ private struct StagesCard: View {
                 }
             }
             .frame(width: 28, height: 28)
-            .accessibilityLabel(isPast ? "Done" : (isNow ? "Now" : "Step \(index + 1)"))
+            .accessibilityLabel(isPast ? tr("Done") : (isNow ? tr("Now") : tr("Step \(index + 1)")))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(stage.title).font(.app(.subheadline, .semibold))
                     Spacer()
                     if let day = stage.fromDay {
-                        Text(isNow ? "Now" : (day == 0 ? "Start" : "Day \(day + 1)")).font(.mono(11, medium: isNow)).foregroundStyle(isNow ? Theme.ink : Theme.muted)
+                        Text(isNow ? tr("Now") : (day == 0 ? tr("Start") : tr("Day \(day + 1)"))).font(.mono(11, medium: isNow)).foregroundStyle(isNow ? Theme.ink : Theme.muted)
                     }
                 }
                 Text(stage.detail).font(.app(.footnote)).foregroundStyle(.muted)
@@ -454,11 +460,11 @@ struct AddConditionView: View {
     var body: some View {
         NavigationStack {
             Page {
-                InputField("Search conditions", text: $search, icon: "search")
+                InputField(tr("Search conditions"), text: $search, icon: "search")
                 ForEach(ConditionInfo.Group.allCases) { group in
-                    let matches = ConditionLibrary.all.filter { $0.group == group && isMatch($0) }
+                    let matches = ConditionLibrary.all(minor: store.data.profile.isMinor).filter { $0.group == group && isMatch($0) }
                     if !matches.isEmpty {
-                        RowGroup(group.rawValue) {
+                        RowGroup(group.title) {
                             ForEach(matches) { info in
                                 if info.id != matches.first?.id { Hairline() }
                                 row(info)
@@ -468,14 +474,14 @@ struct AddConditionView: View {
                 }
                 RowGroup { row(ConditionLibrary.other) }
             }
-            .screen("Add condition", closes: true)
+            .screen(tr("Add condition"), closes: true)
             .navigationDestination(item: $picked) { info in details(info) }
         }
     }
 
     private func isMatch(_ info: ConditionInfo) -> Bool {
         let query = search.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty || info.name.localizedCaseInsensitiveContains(query) || info.summary.localizedCaseInsensitiveContains(query)
+        return query.isEmpty || Search.matches(info.name, query) || Search.matches(info.summary, query)
     }
 
     private func row(_ info: ConditionInfo) -> some View {
@@ -496,11 +502,11 @@ struct AddConditionView: View {
 
     private func details(_ info: ConditionInfo) -> some View {
         Page {
-            if info.id == "other" { InputField("Name", text: $customName) }
+            if info.id == "other" { InputField(tr("Name"), text: $customName) }
             RowGroup(note: info.courseNote) {
-                DateRow(info.course == .ongoing ? "Since when?" : info.startLabel, date: $date, to: Date())
+                DateRow(info.course == .ongoing ? tr("Since when?") : info.startLabel, date: $date, to: Date())
             }
-            Button("Add") {
+            Button(tr("Add")) {
                 store.save(UserCondition(conditionID: info.id, customName: info.id == "other" ? customName : nil, startDate: date))
                 dismiss()
             }
@@ -527,11 +533,11 @@ struct MedicationEditView: View {
     var body: some View {
         NavigationStack {
             Page {
-                RowGroup(note: "Motil never suggests a dose. Copy it from your label or prescription."
-                    + (store.data.profile.isMinor ? " Under 18, check with a doctor or pharmacist first. Many labels are written for adults." : "")) {
+                RowGroup(note: tr("Motil never suggests a dose. Copy it from your label or prescription.")
+                    + (store.data.profile.isMinor ? tr(" Under 18, check with a doctor or pharmacist first. Many labels are written for adults.") : "")) {
                     NavigationLink { ChooseMedicineView(suggested: suggested, selection: $med.medicationID) } label: {
                         HStack(spacing: 12) {
-                            Text("Medicine")
+                            Text(tr("Medicine"))
                             Spacer(minLength: 0)
                             Text(chosenName).foregroundStyle(.muted).multilineTextAlignment(.trailing)
                             ArrowDot()
@@ -540,44 +546,44 @@ struct MedicationEditView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    if !med.medicationID.isEmpty { InputField("Name on the label", text: $med.name) }
-                    InputField("Dose and directions from your label", text: $med.instructions, lines: 5)
+                    if !med.medicationID.isEmpty { InputField(tr("Name on the label"), text: $med.name) }
+                    InputField(tr("Dose and directions from your label"), text: $med.instructions, lines: 5)
                 }
-                RowGroup("Reminders") {
+                RowGroup(tr("Reminders")) {
                     ForEach(med.times.indices, id: \.self) { index in
                         HStack(alignment: .top, spacing: 8) {
-                            DateRow("Time \(index + 1)", date: time(index), parts: .time)
+                            DateRow(tr("Time \(index + 1)"), date: time(index), parts: .time)
                             Button { if med.times.indices.contains(index) { med.times.remove(at: index) } } label: {
                                 Icon("x", size: 16).foregroundStyle(.muted).frame(width: 36, height: 40).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Remove time \(index + 1)")
+                            .accessibilityLabel(tr("Remove time \(index + 1)"))
                         }
                         Hairline()
                     }
-                    ActionRow("Add a time", icon: "plus") { med.times.append(ClockTime(hour: med.times.isEmpty ? 8 : 20, minute: 0)) }
+                    ActionRow(tr("Add a time"), icon: "plus") { med.times.append(ClockTime(hour: med.times.isEmpty ? 8 : 20, minute: 0)) }
                         .disabled(med.times.count >= 6)
                 }
-                RowGroup("Course") {
-                    DateRow("Started", date: $med.startDate, to: Date())
+                RowGroup(tr("Course")) {
+                    DateRow(tr("Started"), date: $med.startDate, to: Date())
                     Hairline()
-                    SwitchRow("Fixed course", isOn: Binding(get: { med.courseDays != nil }, set: { med.courseDays = $0 ? 7 : nil }))
+                    SwitchRow(tr("Fixed course"), isOn: Binding(get: { med.courseDays != nil }, set: { med.courseDays = $0 ? 7 : nil }))
                     if let days = med.courseDays {
-                        StepRow("Length", text: days == 1 ? "1 day" : "\(days) days", value: Binding(get: { days }, set: { med.courseDays = $0 }), in: 1...365, step: 1)
+                        StepRow(tr("Length"), text: days == 1 ? tr("1 day") : tr("\(days) days"), value: Binding(get: { days }, set: { med.courseDays = $0 }), in: 1...365, step: 1)
                     }
                 }
                 if let info = MedicationLibrary.byID[med.medicationID] {
-                    RowGroup("Watch out for") { BulletList(items: info.caution, symbol: "triangle-alert", tint: Theme.warn) }
+                    RowGroup(tr("Watch out for")) { BulletList(items: info.caution, symbol: "triangle-alert", tint: Theme.warn) }
                 }
                 if existing != nil {
-                    RowGroup(note: "Ask your prescriber before you stop taking a prescription.") {
-                        ActionRow("Stop tracking", icon: "ban") { var m = med; m.stoppedDate = Date(); store.save(m); dismiss() }
+                    RowGroup(note: tr("Ask your prescriber before you stop taking a prescription.")) {
+                        ActionRow(tr("Stop tracking"), icon: "ban") { var m = med; m.stoppedDate = Date(); store.save(m); dismiss() }
                         Hairline()
-                        ActionRow("Delete with dose history", icon: "trash-2", tint: Theme.bad) { confirmDelete = true }
+                        ActionRow(tr("Delete with dose history"), icon: "trash-2", tint: Theme.bad) { confirmDelete = true }
                     }
                 }
             }
-            .screen(existing == nil ? "Add medicine" : "Edit medicine", trailing: BarAction(title: "Save", isEnabled: canSave, action: save), closes: true)
+            .screen(existing == nil ? tr("Add medicine") : tr("Edit medicine"), trailing: BarAction(title: tr("Save"), isEnabled: canSave, action: save), closes: true)
             .onAppear {
                 if !loaded, let existing { med = existing }
                 loaded = true
@@ -588,14 +594,14 @@ struct MedicationEditView: View {
                 if med.name.isEmpty || med.name == previous { med.name = MedicationLibrary.byID[new]?.name ?? "" }
             }
         }
-        .dialog("Delete this medicine?", isPresented: $confirmDelete, message: "Its dose history goes too.", actions: [
-            DialogAction(title: "Delete", destructive: true) { store.deleteMedication(med.id); dismiss() },
+        .dialog(tr("Delete this medicine?"), isPresented: $confirmDelete, message: tr("Its dose history goes too."), actions: [
+            DialogAction(title: tr("Delete"), destructive: true) { store.deleteMedication(med.id); dismiss() },
         ])
     }
 
     private var chosenName: String {
-        if med.medicationID.isEmpty { return "Choose" }
-        return MedicationLibrary.byID[med.medicationID]?.name ?? "Something else"
+        if med.medicationID.isEmpty { return tr("Choose") }
+        return MedicationLibrary.byID[med.medicationID]?.name ?? tr("Something else")
     }
 
     private var canSave: Bool { !med.medicationID.isEmpty && !med.name.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -629,18 +635,18 @@ private struct ChooseMedicineView: View {
 
     var body: some View {
         Page {
-            InputField("Search medicines", text: $search, icon: "search")
-            group("Common for you", suggested)
-            group("Creams and antiseptics", MedicationLibrary.all.filter { !suggested.contains($0) && MedicationLibrary.topical.contains($0.id) })
-            group("Medicines you take", MedicationLibrary.all.filter { !suggested.contains($0) && !MedicationLibrary.topical.contains($0.id) })
-            RowGroup { row("Something else", id: "other") }
+            InputField(tr("Search medicines"), text: $search, icon: "search")
+            group(tr("Common for you"), suggested)
+            group(tr("Creams and antiseptics"), MedicationLibrary.all.filter { !suggested.contains($0) && MedicationLibrary.topical.contains($0.id) })
+            group(tr("Medicines you take"), MedicationLibrary.all.filter { !suggested.contains($0) && !MedicationLibrary.topical.contains($0.id) })
+            RowGroup { row(tr("Something else"), id: "other") }
         }
-        .screen("Medicine")
+        .screen(tr("Medicine"))
     }
 
     @ViewBuilder private func group(_ title: String, _ list: [MedicationInfo]) -> some View {
         let query = search.trimmingCharacters(in: .whitespaces)
-        let shown = query.isEmpty ? list : list.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        let shown = query.isEmpty ? list : list.filter { Search.matches($0.name, query) }
         if !shown.isEmpty {
             RowGroup(title) {
                 ForEach(shown) { info in

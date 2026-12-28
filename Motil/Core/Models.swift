@@ -10,34 +10,34 @@ enum StoolForm: Int, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .hardLumps: return "Hard lumps"
-        case .lumpy: return "Lumpy log"
-        case .cracked: return "Cracked log"
-        case .smooth: return "Smooth and soft"
-        case .softBlobs: return "Soft blobs"
-        case .mushy: return "Mushy"
-        case .liquid: return "Fully liquid"
+        case .hardLumps: return tr("Hard lumps")
+        case .lumpy: return tr("Lumpy log")
+        case .cracked: return tr("Cracked log")
+        case .smooth: return tr("Smooth and soft")
+        case .softBlobs: return tr("Soft blobs")
+        case .mushy: return tr("Mushy")
+        case .liquid: return tr("Fully liquid")
         }
     }
 
     var detail: String {
         switch self {
-        case .hardLumps: return "Separate pellets, like nuts. Hard to pass."
-        case .lumpy: return "Log-shaped but lumpy."
-        case .cracked: return "Log-shaped with cracks on the surface."
-        case .smooth: return "Like a snake, smooth and soft."
-        case .softBlobs: return "Soft pieces with clear edges."
-        case .mushy: return "Fluffy pieces with ragged edges."
-        case .liquid: return "Watery, no solid pieces."
+        case .hardLumps: return tr("Separate pellets, like nuts. Hard to pass.")
+        case .lumpy: return tr("Log-shaped but lumpy.")
+        case .cracked: return tr("Log-shaped with cracks on the surface.")
+        case .smooth: return tr("Like a snake, smooth and soft.")
+        case .softBlobs: return tr("Soft pieces with clear edges.")
+        case .mushy: return tr("Fluffy pieces with ragged edges.")
+        case .liquid: return tr("Watery, no solid pieces.")
         }
     }
 
     var meaning: String {
         switch self {
-        case .hardLumps, .lumpy: return "Slow transit. This leans towards constipation."
-        case .cracked, .smooth: return "Typical, comfortable range."
-        case .softBlobs: return "On the loose side."
-        case .mushy, .liquid: return "Fast transit. This leans towards diarrhea."
+        case .hardLumps, .lumpy: return tr("Slow transit. This leans towards constipation.")
+        case .cracked, .smooth: return tr("Typical, comfortable range.")
+        case .softBlobs: return tr("On the loose side.")
+        case .mushy, .liquid: return tr("Fast transit. This leans towards diarrhea.")
         }
     }
 
@@ -57,33 +57,33 @@ enum StoolColor: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .brown: return "Brown"
-        case .darkBrown: return "Dark brown"
-        case .green: return "Green"
-        case .yellow: return "Yellow"
-        case .orange: return "Orange"
-        case .red: return "Red"
-        case .black: return "Black"
-        case .pale: return "Pale or clay"
+        case .brown: return tr("Brown")
+        case .darkBrown: return tr("Dark brown")
+        case .green: return tr("Green")
+        case .yellow: return tr("Yellow")
+        case .orange: return tr("Orange")
+        case .red: return tr("Red")
+        case .black: return tr("Black")
+        case .pale: return tr("Pale or clay")
         }
     }
 
     var meaning: String {
         switch self {
         case .brown, .darkBrown:
-            return "Typical. Bile pigments turn brown as they travel through the gut."
+            return tr("Typical. Bile pigments turn brown as they travel through the gut.")
         case .green:
-            return "Usually harmless: leafy greens, green coloring, iron, or food moving through quickly."
+            return tr("Usually harmless: leafy greens, green coloring, iron, or food moving through quickly.")
         case .yellow:
-            return "Can follow yellow foods or fast transit. Greasy, foul-smelling yellow stool can mean fat isn't being absorbed."
+            return tr("Can follow yellow foods or fast transit. Greasy, foul-smelling yellow stool can mean fat isn't being absorbed.")
         case .orange:
-            return "Often from carrots, sweet potato or orange coloring."
+            return tr("Often from carrots, sweet potato or orange coloring.")
         case .red:
-            return "Can come from beets, tomato or red coloring, but also from bleeding. Don't assume it is food or hemorrhoids."
+            return tr("Can come from beets, tomato or red coloring, but also from bleeding. Don't assume it is food or hemorrhoids.")
         case .black:
-            return "Iron, bismuth and black licorice can do this. Black, sticky, tarry stool can be bleeding higher in the gut."
+            return tr("Iron, bismuth and black licorice can do this. Black, sticky, tarry stool can be bleeding higher in the gut.")
         case .pale:
-            return "Can mean too little bile is reaching the stool. Worth medical advice, especially if it repeats."
+            return tr("Can mean too little bile is reaching the stool. Worth medical advice, especially if it repeats.")
         }
     }
 }
@@ -94,10 +94,10 @@ enum Bleeding: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "None"
-        case .onPaper: return "On paper"
-        case .inBowl: return "In the bowl"
-        case .mixedIn: return "Mixed in stool"
+        case .none: return tr("None")
+        case .onPaper: return tr("On paper")
+        case .inBowl: return tr("In the bowl")
+        case .mixedIn: return tr("Mixed in stool")
         }
     }
 }
@@ -109,11 +109,11 @@ enum WarningSign: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .fever: return "Fever"
-        case .dizzy: return "Dizzy or faint"
-        case .severeBellyPain: return "Severe belly pain"
-        case .vomiting: return "Vomiting"
-        case .cannotPassGas: return "Can't pass gas"
+        case .fever: return tr("Fever")
+        case .dizzy: return tr("Dizzy or faint")
+        case .severeBellyPain: return tr("Severe belly pain")
+        case .vomiting: return tr("Vomiting")
+        case .cannotPassGas: return tr("Can't pass gas")
         }
     }
 }
@@ -125,35 +125,35 @@ enum Residue: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .corn: return "Corn"
-        case .popcorn: return "Popcorn hulls"
-        case .nuts: return "Nut pieces"
-        case .seeds: return "Seeds"
-        case .leafyGreens: return "Leafy greens"
-        case .tomatoSkin: return "Tomato skin"
-        case .pepperSkin: return "Pepper skin"
-        case .beans: return "Bean skins"
-        case .grains: return "Whole grains"
-        case .berrySeeds: return "Berry seeds"
-        case .mushrooms: return "Mushroom"
-        case .carrot: return "Carrot"
-        case .fruitSkin: return "Fruit skin"
+        case .corn: return tr("Corn")
+        case .popcorn: return tr("Popcorn hulls")
+        case .nuts: return tr("Nut pieces")
+        case .seeds: return tr("Seeds")
+        case .leafyGreens: return tr("Leafy greens")
+        case .tomatoSkin: return tr("Tomato skin")
+        case .pepperSkin: return tr("Pepper skin")
+        case .beans: return tr("Bean skins")
+        case .grains: return tr("Whole grains")
+        case .berrySeeds: return tr("Berry seeds")
+        case .mushrooms: return tr("Mushroom")
+        case .carrot: return tr("Carrot")
+        case .fruitSkin: return tr("Fruit skin")
         }
     }
 
     var why: String {
         switch self {
-        case .corn: return "The kernel's shell is cellulose, which people have no enzyme to break down."
-        case .popcorn: return "The hull is tough plant fiber. It can feel scratchy on the way out."
-        case .nuts: return "Pieces that aren't chewed finely keep their fiber walls and pass through whole."
-        case .seeds: return "Seed coats are built to survive digestion."
-        case .leafyGreens: return "Stems and leaves are mostly cellulose."
-        case .tomatoSkin, .pepperSkin, .fruitSkin: return "Skins are thin sheets of plant fiber that peel off and stay intact."
-        case .beans: return "The inside digests well, the skin often doesn't."
-        case .grains: return "The bran layer is insoluble fiber."
-        case .berrySeeds: return "Tiny seeds pass through unchanged."
-        case .mushrooms: return "Mushroom cell walls contain chitin, which digests poorly."
-        case .carrot: return "Raw, coarsely chewed pieces can pass through intact."
+        case .corn: return tr("The kernel's shell is cellulose, which people have no enzyme to break down.")
+        case .popcorn: return tr("The hull is tough plant fiber. It can feel scratchy on the way out.")
+        case .nuts: return tr("Pieces that aren't chewed finely keep their fiber walls and pass through whole.")
+        case .seeds: return tr("Seed coats are built to survive digestion.")
+        case .leafyGreens: return tr("Stems and leaves are mostly cellulose.")
+        case .tomatoSkin, .pepperSkin, .fruitSkin: return tr("Skins are thin sheets of plant fiber that peel off and stay intact.")
+        case .beans: return tr("The inside digests well, the skin often doesn't.")
+        case .grains: return tr("The bran layer is insoluble fiber.")
+        case .berrySeeds: return tr("Tiny seeds pass through unchanged.")
+        case .mushrooms: return tr("Mushroom cell walls contain chitin, which digests poorly.")
+        case .carrot: return tr("Raw, coarsely chewed pieces can pass through intact.")
         }
     }
 }
@@ -268,6 +268,8 @@ struct PlanTick: Codable, Equatable, Hashable {
 struct CheckIn: Codable, Identifiable, Equatable {
     var id = UUID()
     var date: Date
+    /// Made by opening the app, which counts for the streak but says nothing about the day's movements.
+    var automatic: Bool?
 }
 
 // MARK: - Profile
@@ -279,9 +281,9 @@ enum FiberGroup: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .women: return "Female"
-        case .men: return "Male"
-        case .unspecified: return "Not set"
+        case .women: return tr("Female")
+        case .men: return tr("Male")
+        case .unspecified: return tr("Not set")
         }
     }
 }
@@ -307,7 +309,7 @@ struct Profile: Codable, Equatable {
 
     /// People under 18 get child guidance: their own fiber goal, and earlier advice to call a doctor.
     var isMinor: Bool { age < 18 }
-    static let ages = 2...110
+    static let ages = 3...110
 
     /// Grams a day by age and sex, from the US Dietary Guidelines table of daily goals.
     var fiberGoal: Double {
@@ -358,11 +360,32 @@ struct AppData: Codable, Equatable {
     var checkIns: [CheckIn] = []
     var activeSession: ActiveSession?
     var dismissedAlerts: [String] = []
+    // Baby mode. Optional so data saved before it existed still loads.
+    var baby: Baby?
+    var diapers: [DiaperLog]?
+    var feeds: [FeedLog]?
+    var babyConditions: [UserCondition]?
+    /// Which of the two this device shows.
+    var babyMode: Bool?
 }
 
 extension AppData {
     func food(_ id: String) -> Food? {
         FoodLibrary.byID[id] ?? customFoods.first { $0.id == id }
+    }
+
+    /// The first time the app is opened on a day keeps the streak going. True if that changed anything.
+    mutating func countOpening(now: Date = Date(), calendar: Calendar = .app) -> Bool {
+        guard profile.onboarded || baby != nil, !checkIns.contains(where: { calendar.isDate($0.date, inSameDayAs: now) }) else { return false }
+        checkIns.append(CheckIn(date: now, automatic: true))
+        return true
+    }
+
+    /// Whether the person entered something themselves on a day.
+    func hasLogged(on day: Date, _ calendar: Calendar = .app) -> Bool {
+        let own = checkIns.filter { $0.automatic != true }.map(\.date)
+        return (stools.map(\.date) + foods.map(\.date) + doses.map(\.date) + own + diaperLogs.map(\.date) + feedLogs.map(\.date))
+            .contains { calendar.isDate($0, inSameDayAs: day) }
     }
 
     var activeConditions: [UserCondition] { conditions.filter(\.isActive) }

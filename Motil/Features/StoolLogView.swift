@@ -23,19 +23,19 @@ struct StoolLogView: View {
                     timeCard
                 }
             }
-            .screen(isNew ? "How did it go?" : "Edit log", leading: BarAction(title: isNew ? "Discard" : "Cancel") {
+            .screen(isNew ? tr("How did it go?") : tr("Edit log"), leading: BarAction(title: isNew ? tr("Discard") : tr("Cancel")) {
                 if isNew { confirmDiscard = true } else { store.flow = nil }
             })
             .safeAreaInset(edge: .bottom) {
-                Button("Save") { store.save(cleaned, isNew: isNew) }
+                Button(tr("Save")) { store.save(cleaned, isNew: isNew) }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity)
                     .background { BottomFade() }
             }
-            .dialog("Discard this log?", isPresented: $confirmDiscard, cancel: "Keep editing", actions: [
-                DialogAction(title: "Discard", destructive: true) { store.cancelSession() },
+            .dialog(tr("Discard this log?"), isPresented: $confirmDiscard, cancel: tr("Keep editing"), actions: [
+                DialogAction(title: tr("Discard"), destructive: true) { store.cancelSession() },
             ])
     }
 
@@ -49,8 +49,8 @@ struct StoolLogView: View {
     private var outcome: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Did anything come out?").font(.app(.headline))
-                PillPicker(options: [(true, "Yes"), (false, "Nothing came")], selection: $log.passed)
+                Text(tr("Did anything come out?")).font(.app(.headline))
+                PillPicker(options: [(true, tr("Yes")), (false, tr("Nothing came"))], selection: $log.passed)
             }
         }
     }
@@ -58,7 +58,7 @@ struct StoolLogView: View {
     private var formCard: some View {
         Card(padding: 18) {
             VStack(spacing: 16) {
-                PanelTitle(text: "What was it like?", note: "type \(log.form.rawValue)")
+                PanelTitle(text: tr("What was it like?"), note: tr("type \(log.form.rawValue)"))
                 StoolArt(form: log.form, color: log.color)
                     .frame(height: 150)
                     .id(log.form)
@@ -84,14 +84,14 @@ struct StoolLogView: View {
                             .background(on ? Theme.ink : Theme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Type \(form.rawValue), \(form.title)")
+                        .accessibilityLabel(tr("Type \(form.rawValue), \(form.title)"))
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
                 HStack {
-                    Text("Solid")
+                    Text(tr("Solid"))
                     Spacer()
-                    Text("Liquid")
+                    Text(tr("Liquid"))
                 }
                 .font(.mono(11))
                 .foregroundStyle(.muted)
@@ -104,7 +104,7 @@ struct StoolLogView: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    PanelTitle(text: "Color", note: log.color.title.lowercased())
+                    PanelTitle(text: tr("Color"), note: log.color.title.lowercased())
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
                     ForEach(StoolColor.allCases) { color in
@@ -128,10 +128,10 @@ struct StoolLogView: View {
     private var comfortCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 18) {
-                ScaleSlider(title: log.passed && log.form.isLoose ? "Did the diarrhea hurt?" : "Did it hurt?",
-                            value: $log.pain, low: "No pain", high: "Worst pain")
+                ScaleSlider(title: log.passed && log.form.isLoose ? tr("Did the diarrhea hurt?") : tr("Did it hurt?"),
+                            value: $log.pain, low: tr("No pain"), high: tr("Worst pain"))
                 Hairline()
-                ScaleSlider(title: "How hard did you push?", value: $log.effort, low: "Effortless", high: "Very hard")
+                ScaleSlider(title: tr("How hard did you push?"), value: $log.effort, low: tr("Effortless"), high: tr("Very hard"))
             }
         }
     }
@@ -139,7 +139,7 @@ struct StoolLogView: View {
     private var bleedingCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Any blood?").font(.app(.headline))
+                Text(tr("Any blood?")).font(.app(.headline))
                 FlowLayout {
                     ForEach(Bleeding.allCases) { option in
                         Chip(title: option.title, selected: log.bleeding == option, alarming: option != .none) { log.bleeding = option }
@@ -155,14 +155,14 @@ struct StoolLogView: View {
             : expected + log.residues.filter { !expected.contains($0) }
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Undigested food").font(.app(.headline))
-                Text(expected.isEmpty ? "Did you see or feel any pieces of food?" : "Based on your meals, you might notice these.")
+                Text(tr("Undigested food")).font(.app(.headline))
+                Text(expected.isEmpty ? tr("Did you see or feel any pieces of food?") : tr("Based on your meals, you might notice these."))
                     .font(.app(.subheadline)).foregroundStyle(.muted)
                 FlowLayout {
                     ForEach(shown) { residue in
                         Chip(title: residue.title, selected: log.residues.contains(residue)) { toggle(residue) }
                     }
-                    if !showAllResidues { Chip(title: "Something else", selected: false) { showAllResidues = true } }
+                    if !showAllResidues { Chip(title: tr("Something else"), selected: false) { showAllResidues = true } }
                 }
             }
         }
@@ -179,16 +179,16 @@ struct StoolLogView: View {
     private var extrasCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Anything else?").font(.app(.headline))
+                Text(tr("Anything else?")).font(.app(.headline))
                 FlowLayout {
-                    Chip(title: "Urgent", selected: log.urgent) { log.urgent.toggle() }
-                    if log.passed { Chip(title: "Mucus", selected: log.mucus) { log.mucus.toggle() } }
-                    Chip(title: "Not fully empty", selected: log.incomplete) { log.incomplete.toggle() }
+                    Chip(title: tr("Urgent"), selected: log.urgent) { log.urgent.toggle() }
+                    if log.passed { Chip(title: tr("Mucus"), selected: log.mucus) { log.mucus.toggle() } }
+                    Chip(title: tr("Not fully empty"), selected: log.incomplete) { log.incomplete.toggle() }
                     ForEach(WarningSign.allCases) { sign in
                         Chip(title: sign.title, selected: log.warningSigns.contains(sign), alarming: true) { toggle(sign) }
                     }
                 }
-                InputField("Add a note", text: $log.note, lines: 4)
+                InputField(tr("Add a note"), text: $log.note, lines: 4)
             }
         }
     }
@@ -201,9 +201,9 @@ struct StoolLogView: View {
     private var timeCard: some View {
         Card {
             VStack(spacing: 14) {
-                DateRow("When", date: $log.date, parts: .both, to: Date())
+                DateRow(tr("When"), date: $log.date, parts: .both, to: Date())
                 Hairline()
-                StepRow("On the toilet", text: log.duration == nil ? "Not timed" : (minutes.wrappedValue == 0 ? "Under 1 min" : "\(minutes.wrappedValue) min"),
+                StepRow(tr("On the toilet"), text: log.duration == nil ? tr("Not timed") : (minutes.wrappedValue == 0 ? tr("Under 1 min") : tr("\(minutes.wrappedValue) min")),
                         value: minutes, in: 0...180, step: 1)
             }
         }

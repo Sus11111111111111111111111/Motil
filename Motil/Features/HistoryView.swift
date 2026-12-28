@@ -9,8 +9,8 @@ struct HistoryView: View {
             if logs.isEmpty {
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
-                        PanelTitle(text: "No logs yet")
-                        Text("Your movements will appear here.").font(.app(.subheadline)).foregroundStyle(.muted)
+                        PanelTitle(text: tr("No logs yet"))
+                        Text(tr("Your movements will appear here.")).font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                 }
             }
@@ -20,7 +20,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .screen("All logs")
+        .screen(tr("All logs"))
     }
 }
 
@@ -35,7 +35,7 @@ private struct HistoryRow: View {
                 Icon("minus", size: 20).foregroundStyle(.muted).frame(width: 72, height: 44)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.app(.subheadline, .medium))
+                Text(log.passed ? tr("Type \(log.form.rawValue) · \(log.form.title)") : tr("Nothing came")).font(.app(.subheadline, .medium))
                 Text(detail).font(.app(.footnote)).foregroundStyle(.muted).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 0)
@@ -47,10 +47,10 @@ private struct HistoryRow: View {
     }
 
     private var detail: String {
-        var parts = [log.date.formatted(date: .abbreviated, time: .shortened)]
-        if let m = log.minutes { parts.append("\(Int(m.rounded())) min") }
-        if log.pain > 0 { parts.append("pain \(log.pain)") }
-        if log.bleeding != .none { parts.append("blood") }
+        var parts = [log.date.shown(date: .abbreviated, time: .shortened)]
+        if let m = log.minutes { parts.append(tr("\(Int(m.rounded())) min")) }
+        if log.pain > 0 { parts.append(tr("pain \(log.pain)")) }
+        if log.bleeding != .none { parts.append(tr("blood")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -77,37 +77,37 @@ struct LogDetailView: View {
                 Card { facts(log) }
                 StrainCard(log: log)
                 ForEach(AlertEngine.alerts(for: log, data: store.data)) { AlertCard(alert: $0) }
-                Card { ActionRow("Delete log", icon: "trash-2", tint: Theme.bad) { confirmDelete = true } }
+                Card { ActionRow(tr("Delete log"), icon: "trash-2", tint: Theme.bad) { confirmDelete = true } }
             }
         }
-        .screen("Log", trailing: BarAction(title: "Edit") {
+        .screen(tr("Log"), trailing: BarAction(title: tr("Edit")) {
             if let log = store.data.stools.first(where: { $0.id == logID }) { store.flow = .log(log, isNew: false) }
         })
-        .dialog("Delete this log?", isPresented: $confirmDelete, actions: [
-            DialogAction(title: "Delete", destructive: true) { dismiss(); store.deleteStool(logID) },
+        .dialog(tr("Delete this log?"), isPresented: $confirmDelete, actions: [
+            DialogAction(title: tr("Delete"), destructive: true) { dismiss(); store.deleteStool(logID) },
         ])
     }
 
     private func facts(_ log: StoolLog) -> some View {
         VStack(spacing: 12) {
-            fact("When", log.date.formatted(date: .abbreviated, time: .shortened))
-            fact("On the toilet", log.duration.map(Format.clock) ?? "Not timed")
-            if log.passed { fact("Color", log.color.title) }
-            fact("Pain", "\(log.pain) of 10")
-            fact("Effort", "\(log.effort) of 10")
-            fact("Blood", log.bleeding.title)
-            if !log.residues.isEmpty { fact("Undigested", log.residues.map(\.title).joined(separator: ", ")) }
-            if !log.warningSigns.isEmpty { fact("Symptoms", log.warningSigns.map(\.title).joined(separator: ", ")) }
-            if !flags(log).isEmpty { fact("Also", flags(log)) }
-            if !log.note.isEmpty { fact("Note", log.note) }
+            fact(tr("When"), log.date.shown(date: .abbreviated, time: .shortened))
+            fact(tr("On the toilet"), log.duration.map(Format.clock) ?? tr("Not timed"))
+            if log.passed { fact(tr("Color"), log.color.title) }
+            fact(tr("Pain"), tr("\(log.pain) of 10"))
+            fact(tr("Effort"), tr("\(log.effort) of 10"))
+            fact(tr("Blood"), log.bleeding.title)
+            if !log.residues.isEmpty { fact(tr("Undigested"), log.residues.map(\.title).joined(separator: ", ")) }
+            if !log.warningSigns.isEmpty { fact(tr("Symptoms"), log.warningSigns.map(\.title).joined(separator: ", ")) }
+            if !flags(log).isEmpty { fact(tr("Also"), flags(log)) }
+            if !log.note.isEmpty { fact(tr("Note"), log.note) }
         }
     }
 
     private func flags(_ log: StoolLog) -> String {
         var out: [String] = []
-        if log.urgent { out.append("Urgent") }
-        if log.mucus { out.append("Mucus") }
-        if log.incomplete { out.append("Not fully empty") }
+        if log.urgent { out.append(tr("Urgent")) }
+        if log.mucus { out.append(tr("Mucus")) }
+        if log.incomplete { out.append(tr("Not fully empty")) }
         return out.joined(separator: ", ")
     }
 

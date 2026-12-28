@@ -214,6 +214,7 @@ struct SpikeTrace: View {
                 context.fill(circle(p.x, p.y, i == tallest ? 2.4 : 1.6), with: .color(.white.opacity(i == tallest ? 1 : 0.85)))
             }
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -235,6 +236,7 @@ struct Coils: View {
                 context.stroke(Path(roundedRect: rect, cornerRadius: 18, style: .continuous), with: .color(.white.opacity(strength)), lineWidth: on && i == lit - 1 ? 1.7 : 0.9)
             }
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -257,6 +259,7 @@ struct Contours: View {
                                with: .color(.white.opacity(on ? 0.92 : 0.24)), lineWidth: on ? 1.2 : 0.85)
             }
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -289,6 +292,7 @@ struct VisitMap: View {
                 context.fill(circle(spot.x, spot.y, 2.2), with: .color(shown[i] ? Theme.ink.opacity(0.75) : Theme.coral))
             }
         }
+        .scaleDirection()
     }
 }
 
@@ -321,6 +325,7 @@ struct LimitSlider: View {
             context.fill(circle(x, 61, 6), with: .color(.white.opacity(0.35)))
             context.fill(circle(x, 61, 3.6), with: .color(.white))
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -366,6 +371,7 @@ struct DayTrace: View {
                 context.fill(circle(x, base - 41, 3), with: .color(Color(hex: 0x22B07D)))
             }
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -404,6 +410,7 @@ struct EaseTrace: View {
                 context.fill(Path(roundedRect: rect, cornerRadius: 2.5), with: .color(.white.opacity(bright ? 0.95 : 0.4)))
             }
         }
+        .scaleDirection()
         .board()
     }
 }
@@ -466,6 +473,7 @@ struct TraceStrip: View {
                 context.stroke(circle(p.x, p.y, 5), with: .color(.white), lineWidth: 1.6)
             }
         }
+        .scaleDirection()
         .overlay(alignment: .leading) {
             VStack(alignment: .leading) {
                 Text(topName).frame(maxHeight: .infinity)
@@ -475,6 +483,7 @@ struct TraceStrip: View {
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .padding(.leading, 12)
         }
+        .scaleDirection()
         .frame(height: 136)
         .background(Color(hex: 0x102226).opacity(0.24), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.28), lineWidth: 1))
@@ -508,7 +517,7 @@ struct StripCard<Content: View>: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(footer).font(.app(.footnote, .medium)).multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if !link.isEmpty { Text(link + " →").font(.mono(11, medium: true)).lineLimit(1) }
+                if !link.isEmpty { Text(link + (Language.isArabic ? " ←" : " →")).font(.mono(11, medium: true)).lineLimit(1) }
             }
         }
         .padding(20)

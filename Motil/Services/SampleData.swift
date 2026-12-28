@@ -11,7 +11,7 @@ enum SampleData {
         d.profile.fiberGroup = .men
         d.profile.healthOn = true
         d.profile.healthAll = true
-        let calendar = Calendar.current
+        let calendar = Calendar.app
         func at(_ daysAgo: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             calendar.date(bySettingHour: hour, minute: minute, second: 0, of: Day.adding(-daysAgo, to: now)) ?? now
         }
@@ -47,7 +47,21 @@ enum SampleData {
         for day in [0, 1, 2, 4, 5, 6] {
             for task in ["fiber", "water", "sitz"] { d.planTicks.append(PlanTick(day: Day.key(Day.adding(-day, to: now)), taskID: task)) }
         }
+        if UserDefaults.standard.bool(forKey: "baby") { addBaby(to: &d, now: now) }
         return d
+    }
+
+    private static func addBaby(to d: inout AppData, now: Date) {
+        d.baby = Baby(name: "Noor", birthDate: Day.adding(-130, to: now), milk: .both)
+        d.babyMode = true
+        d.babyCare = [UserCondition(conditionID: "baby-lactose-infant", startDate: Day.adding(-6, to: now)), UserCondition(conditionID: "baby-rash", startDate: Day.adding(-1, to: now))]
+        let kinds: [BabyStool] = [.loose, .soft, .loose, .watery, .soft, .pellets], colors: [BabyColor] = [.mustard, .tan, .mustard, .green, .brown]
+        for hours in stride(from: 1, to: 24 * 25, by: 4) {
+            let date = now.addingTimeInterval(-Double(hours) * 3600)
+            let isDirty = hours % 3 == 0
+            d.diaperLogs.append(DiaperLog(date: date, stool: isDirty ? kinds[hours / 3 % kinds.count] : nil, color: colors[hours % colors.count], strained: hours % 9 == 0))
+            d.feedLogs.append(FeedLog(date: date.addingTimeInterval(-1800), kind: hours % 8 == 1 ? .bottle : .breast, minutes: hours % 8 == 1 ? nil : 14, milliliters: hours % 8 == 1 ? 120 : nil))
+        }
     }
 
     static func healthDays(now: Date = Date()) -> [HealthDay] {

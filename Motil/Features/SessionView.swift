@@ -14,17 +14,17 @@ struct SessionView: View {
             }
             VStack {
                 HStack {
-                    Button("Cancel") { confirmCancel = true }.buttonStyle(QuietButtonStyle(onWash: true))
+                    Button(tr("Cancel")) { confirmCancel = true }.buttonStyle(QuietButtonStyle(onWash: true))
                     Spacer()
                 }
                 Spacer()
-                Button("I'm done") { store.finishSession() }
+                Button(tr("I'm done")) { store.finishSession() }
                     .buttonStyle(PrimaryButtonStyle(onWash: true))
             }
             .padding(24)
         }
-        .dialog("Cancel this session?", isPresented: $confirmCancel, message: "Nothing will be saved.", cancel: "Keep going", actions: [
-            DialogAction(title: "Cancel session", destructive: true) { store.cancelSession() },
+        .dialog(tr("Cancel this session?"), isPresented: $confirmCancel, message: tr("Nothing will be saved."), cancel: tr("Keep going"), actions: [
+            DialogAction(title: tr("Cancel session"), destructive: true) { store.cancelSession() },
         ])
     }
 }
@@ -46,17 +46,17 @@ private struct SessionFace: View {
 
     private var title: String {
         switch stage {
-        case .calm: return "Relax and breathe"
-        case .wrapUp: return "Start wrapping up"
-        case .over: return "Time to get up"
+        case .calm: return tr("Relax and breathe")
+        case .wrapUp: return tr("Start wrapping up")
+        case .over: return tr("Time to get up")
         }
     }
 
     private var message: String {
         switch stage {
-        case .calm: return "Feet flat or raised. Lean forward a little. No need to push."
-        case .wrapUp: return "If nothing is happening, stand up and try again later."
-        case .over: return "Long sits put pressure on the veins around the anus. You can always come back."
+        case .calm: return tr("Feet flat or raised. Lean forward a little. No need to push.")
+        case .wrapUp: return tr("If nothing is happening, stand up and try again later.")
+        case .over: return tr("Long sits put pressure on the veins around the anus. You can always come back.")
         }
     }
 
@@ -133,9 +133,9 @@ private struct SessionDial: View {
                 dot(at(progress, r - 18), 6.5, 1)
             }
             VStack(spacing: 4) {
-                Text("ON THE TOILET").font(.mono(11)).tracking(1.2)
-                Text(time).font(.numeral(layout == .phone ? 76 : 108)).monospacedDigit().tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
-                Text("of \(limit) min").font(.mono(12, medium: true))
+                Text(tr("ON THE TOILET")).font(.mono(11)).tracking(Typeface.tracking(1.2))
+                Text(time).font(.numeral(layout == .phone ? 76 : 108)).monospacedDigit().tracking(Typeface.tracking(-2)).lineLimit(1).minimumScaleFactor(0.5)
+                Text(tr("of \(limit) min")).font(.mono(12, medium: true))
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
                     .background(.white.opacity(0.2), in: Capsule())

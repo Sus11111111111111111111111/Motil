@@ -12,50 +12,36 @@ struct SettingsView: View {
     @State private var signInProblem: String?
     @State private var isSigningIn = false
     @State private var confirmSignOut = false
+    @State private var editingBaby: Baby?
+    @State private var confirmRemoveBaby = false
 
     var body: some View {
         NavigationStack {
             Page {
+                RowGroup(tr("Language")) { LanguagePicker() }
+                babySection
                 if CloudSync.isAvailable { accountSection }
-                RowGroup("You") {
-                    InputField("Name", text: field(\.name))
-                    PillPicker(options: FiberGroup.choices.map { ($0, $0.title) }, selection: field(\.fiberGroup))
-                    Hairline()
-                    Text("Age").font(.app(.footnote)).foregroundStyle(.muted)
-                    Ruler(title: "Age", value: field(\.age), range: Profile.ages, numeral: 36)
-                    Hairline()
-                    ValueRow("Fiber goal", "\(Int(store.data.profile.fiberGoal)) g a day")
-                    Hairline()
-                    StepRow("Water goal", text: "\(Format.number(store.data.profile.waterGoal / 1000)) L", value: field(\.waterGoal), in: 750...5000, step: 250)
-                }
-                RowGroup("Toilet timer", note: "Colorectal surgeons suggest about 5 minutes, and no more than 10. \(alarmNote)") {
-                    TimeLimitSteppers(nudge: field(\.nudgeMinutes), limit: field(\.limitMinutes))
-                    Hairline()
-                    SwitchRow("Loud alarm at the limit", isOn: Binding(
-                        get: { store.data.profile.limitAlarm == true && AlarmService.isAvailable },
-                        set: { on in Task { await setAlarm(on) } }))
-                        .disabled(!AlarmService.isAvailable)
-                }
-                RowGroup("Reminders", note: notificationsAllowed ? "" : "Notifications are off, so the timer can't alert you when your phone is locked.") {
-                    SwitchRow("Daily check-in reminder", isOn: field(\.remindersOn))
+                if store.data.profile.onboarded { personal }
+                RowGroup(tr("Reminders"), note: notificationsAllowed ? "" : tr("Notifications are off, so the timer can't alert you when your phone is locked.")) {
+                    SwitchRow(tr("Daily check-in reminder"), isOn: field(\.remindersOn))
                     if store.data.profile.remindersOn {
                         Hairline()
-                        DateRow("Time", date: Binding(
+                        DateRow(tr("Time"), date: Binding(
                             get: { store.data.profile.reminderTime.date },
                             set: { new in store.updateProfile { $0.reminderTime = ClockTime(new) } }), parts: .time)
                     }
                     if !notificationsAllowed {
                         Hairline()
-                        ActionRow("Turn on notifications", icon: "bell") { Task { await allowNotifications() } }
+                        ActionRow(tr("Turn on notifications"), icon: "bell") { Task { await allowNotifications() } }
                     }
                 }
-                healthSection
-                RowGroup("Your data", note: privacyNote) {
+                if store.data.profile.onboarded { healthSection }
+                RowGroup(tr("Your data"), note: privacyNote) {
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             HStack(spacing: 12) {
                                 Icon("share", size: 18)
-                                Text("Export logs (CSV)")
+                                Text(tr("Export logs (CSV)"))
                                 Spacer(minLength: 0)
                             }
                             .frame(minHeight: 40)
@@ -64,12 +50,12 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                         Hairline()
                     }
-                    ActionRow("Erase all data", icon: "trash-2", tint: Theme.bad) { confirmErase = true }
+                    ActionRow(tr("Erase all data"), icon: "trash-2", tint: Theme.bad) { confirmErase = true }
                 }
-                RowGroup(note: "Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.") {
+                RowGroup(note: tr("Motil is a tracker for general wellness. It doesn't diagnose, treat or replace medical care.")) {
                     NavigationLink { SourcesView() } label: {
                         HStack {
-                            IconText("Sources", icon: "library", size: 18)
+                            IconText(tr("Sources"), icon: "library", size: 18)
                             Spacer()
                             ArrowDot()
                         }
@@ -78,48 +64,90 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .screen("Settings", trailing: BarAction(title: "Done") { dismiss() }, hasBack: false)
+            .screen(tr("Settings"), trailing: BarAction(title: tr("Done")) { dismiss() }, hasBack: false)
             .task {
                 notificationsAllowed = await store.notifications.isAllowed()
                 makeExport()
             }
         }
-        .dialog("Erase everything?", isPresented: $confirmErase, message: store.cloud.isSignedIn
-                ? "This deletes every log, medicine and setting here, online and on your other devices. It can't be undone."
-                : "This deletes every log, medicine and setting. It can't be undone.", actions: [
-            DialogAction(title: "Erase all data", destructive: true) { dismiss(); store.eraseEverything() },
+        .dialog(tr("Erase everything?"), isPresented: $confirmErase, message: store.cloud.isSignedIn
+                ? tr("This deletes every log, medicine and setting here, online and on your other devices. It can't be undone.")
+                : tr("This deletes every log, medicine and setting. It can't be undone."), actions: [
+            DialogAction(title: tr("Erase all data"), destructive: true) { dismiss(); store.eraseEverything() },
         ])
-        .dialog("Sign out?", isPresented: $confirmSignOut, message: "Your synced logs stay online for when you sign in again.", actions: signOutChoices)
+        .sheet(item: $editingBaby) { BabySetupView(baby: $0).panelSheet() }
+        .dialog(tr("Remove the baby?"), isPresented: $confirmRemoveBaby, message: tr("This deletes every diaper, feed and condition of your baby. It can't be undone."), actions: [
+            DialogAction(title: tr("Remove"), destructive: true) { dismiss(); store.removeBaby() },
+        ])
+        .dialog(tr("Sign out?"), isPresented: $confirmSignOut, message: tr("Your synced logs stay online for when you sign in again."), actions: signOutChoices)
+    }
+
+    /// Switches between the person's own side and the baby's.
+    private var babySection: some View {
+        RowGroup(tr("Who this is for"), note: store.data.baby == nil ? tr("Baby mode is for children of 2 and under, with its own logs, care and warning signs.") : "") {
+            if let baby = store.data.baby {
+                PillPicker(options: [(false, tr("Me")), (true, baby.name.trimmingCharacters(in: .whitespaces).isEmpty ? tr("My baby") : baby.name)],
+                           selection: Binding(get: { store.data.isBabyMode }, set: { on in dismiss(); store.show(baby: on) }))
+                Hairline()
+                ActionRow(tr("Edit baby"), icon: "baby") { editingBaby = baby }
+                Hairline()
+                ActionRow(tr("Remove baby"), icon: "trash-2", tint: Theme.bad) { confirmRemoveBaby = true }
+            } else {
+                ActionRow(tr("Add a baby"), icon: "baby") { editingBaby = Baby(birthDate: Date()) }
+            }
+        }
+    }
+
+    @ViewBuilder private var personal: some View {
+        RowGroup(tr("You")) {
+            InputField(tr("Name"), text: field(\.name))
+            PillPicker(options: FiberGroup.choices.map { ($0, $0.title) }, selection: field(\.fiberGroup))
+            Hairline()
+            Text(tr("Age")).font(.app(.footnote)).foregroundStyle(.muted)
+            Ruler(title: tr("Age"), value: field(\.age), range: Profile.ages, numeral: 36)
+            Hairline()
+            ValueRow(tr("Fiber goal"), tr("\(Int(store.data.profile.fiberGoal)) g a day"))
+            Hairline()
+            StepRow(tr("Water goal"), text: tr("\(Format.number(store.data.profile.waterGoal / 1000)) L"), value: field(\.waterGoal), in: 750...5000, step: 250)
+        }
+        RowGroup(tr("Toilet timer"), note: tr("Colorectal surgeons suggest about 5 minutes, and no more than 10. \(alarmNote)")) {
+            TimeLimitSteppers(nudge: field(\.nudgeMinutes), limit: field(\.limitMinutes))
+            Hairline()
+            SwitchRow(tr("Loud alarm at the limit"), isOn: Binding(
+                get: { store.data.profile.limitAlarm == true && AlarmService.isAvailable },
+                set: { on in Task { await setAlarm(on) } }))
+                .disabled(!AlarmService.isAvailable)
+        }
     }
 
     private var accountSection: some View {
-        RowGroup("Account", note: accountNote) {
+        RowGroup(tr("Account"), note: accountNote) {
             if store.cloud.isSignedIn {
-                ValueRow("Google", store.cloud.email ?? "Signed in")
+                ValueRow(tr("Google"), store.cloud.email ?? tr("Signed in"))
                 Hairline()
                 switch store.cloud.status {
-                case .upToDate: ValueRow("Sync", "Up to date")
-                case .problem: ActionRow("Try syncing again", icon: "refresh-cw") { store.cloud.start() }
-                default: ValueRow("Sync", "Syncing")
+                case .upToDate: ValueRow(tr("Sync"), tr("Up to date"))
+                case .problem: ActionRow(tr("Try syncing again"), icon: "refresh-cw") { store.cloud.start() }
+                default: ValueRow(tr("Sync"), tr("Syncing"))
                 }
                 Hairline()
-                ActionRow("Sign out", icon: "log-out") { confirmSignOut = true }
+                ActionRow(tr("Sign out"), icon: "log-out") { confirmSignOut = true }
             } else {
-                ActionRow("Sign in with Google", icon: "circle-user-round") { signIn() }.disabled(isSigningIn)
+                ActionRow(tr("Sign in with Google"), icon: "circle-user-round") { signIn() }.disabled(isSigningIn)
             }
         }
     }
 
     private var accountNote: String {
         if case .problem(let text) = store.cloud.status { return text }
-        return signInProblem ?? "Signing in keeps your logs, medicines and plan the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included."
+        return signInProblem ?? tr("Signing in keeps your logs, medicines and plan the same on your iPhone and iPad. They're stored in Motil's online database on Google Firebase, where the people who run Motil can technically see them. Apple Health data isn't included.")
     }
 
     private var signOutChoices: [DialogAction] {
-        var choices = [DialogAction(title: "Sign out and keep my logs here") { store.cloud.signOut() }]
+        var choices = [DialogAction(title: tr("Sign out and keep my logs here")) { store.cloud.signOut() }]
         // Only offered when everything has been sent, so nothing can be lost.
         if store.cloud.status == .upToDate {
-            choices.append(DialogAction(title: "Sign out and remove my logs from this device", destructive: true) {
+            choices.append(DialogAction(title: tr("Sign out and remove my logs from this device"), destructive: true) {
                 dismiss()
                 store.cloud.signOut()
                 store.eraseEverything()
@@ -137,25 +165,25 @@ struct SettingsView: View {
     }
 
     private var privacyNote: String {
-        guard AppDelegate.canStartFirebase else { return "Everything stays on this device and in your own backups. Motil has no server." }
-        let usage = " Motil sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase."
+        guard AppDelegate.canStartFirebase else { return tr("Everything stays on this device and in your own backups. Motil has no server.") }
+        let usage = tr(" Motil sends basic usage data, such as when the app is opened, your device model and your region, to Google Firebase.")
         return (store.cloud.isSignedIn
-                ? "Your logs are on this device and in your Motil account. Apple Health data stays on this device."
-                : "Your logs and Apple Health data stay on this device and in your own backups.") + usage
+                ? tr("Your logs are on this device and in your Motil account. Apple Health data stays on this device.")
+                : tr("Your logs and Apple Health data stay on this device and in your own backups.")) + usage
     }
 
     private var healthSection: some View {
         let profile = store.data.profile
-        let note = "\u{201C}All\u{201D} adds sleep, steps, exercise, energy, water, fiber, caffeine, heart rate variability, breathing rate, temperature, weight and gut symptoms. Motil only reads them, on this device. To choose one by one, open Health, tap your picture, then Apps, then Motil."
-        return RowGroup("Apple Health", note: HealthService.isAllowedBySigning ? (healthProblem ?? note) : HealthService.signingProblem) {
+        let note = tr("\u{201C}All\u{201D} adds sleep, steps, exercise, energy, water, fiber, caffeine, heart rate variability, breathing rate, temperature, weight and gut symptoms. Motil only reads them, on this device. To choose one by one, open Health, tap your picture, then Apps, then Motil.")
+        return RowGroup(tr("Apple Health"), note: HealthService.isAllowedBySigning ? (healthProblem ?? note) : HealthService.signingProblem) {
             if HealthService.isAllowedBySigning {
-                SwitchRow("Heart rate during visits", isOn: Binding(get: { profile.healthOn }, set: { on in
+                SwitchRow(tr("Heart rate during visits"), isOn: Binding(get: { profile.healthOn }, set: { on in
                     if on { connect(everything: false) } else { store.disconnectHealth() }
                 }))
                 Hairline()
-                SwitchRow("All gut-related data", isOn: Binding(get: { profile.healthAll == true }, set: { on in connect(everything: on) }))
+                SwitchRow(tr("All gut-related data"), isOn: Binding(get: { profile.healthAll == true }, set: { on in connect(everything: on) }))
             } else {
-                ValueRow("Apple Health", "Not available")
+                ValueRow(tr("Apple Health"), tr("Not available"))
             }
         }
     }
@@ -169,9 +197,9 @@ struct SettingsView: View {
     }
 
     private var alarmNote: String {
-        if !AlarmService.isAvailable { return "The loud alarm needs iOS 26 or later." }
-        if alarmRefused { return "Alarms are turned off for Motil. Allow them in the Settings app, then try again." }
-        return "The alarm rings out loud even in silent mode or a Focus, so think about where you'll be."
+        if !AlarmService.isAvailable { return tr("The loud alarm needs iOS 26 or later.") }
+        if alarmRefused { return tr("Alarms are turned off for Motil. Allow them in the Settings app, then try again.") }
+        return tr("The alarm rings out loud even in silent mode or a Focus, so think about where you'll be.")
     }
 
     private func setAlarm(_ on: Bool) async {
@@ -189,9 +217,9 @@ struct SettingsView: View {
     }
 
     private func makeExport() {
-        guard !store.data.stools.isEmpty else { return }
+        guard store.data.isBabyMode ? !(store.data.diaperLogs.isEmpty && store.data.feedLogs.isEmpty) : !store.data.stools.isEmpty else { return }
         let url = Export.fileURL
-        if (try? Data(Export.csv(store.data).utf8).write(to: url, options: [.atomic, .completeFileProtection])) != nil { exportURL = url }
+        if (try? Data((store.data.isBabyMode ? Export.babyCSV(store.data) : Export.csv(store.data)).utf8).write(to: url, options: [.atomic, .completeFileProtection])) != nil { exportURL = url }
     }
 }
 
@@ -201,10 +229,10 @@ struct TimeLimitSteppers: View {
     @Binding var limit: Int
 
     var body: some View {
-        StepRow("First nudge", text: "\(nudge) min", value: $nudge, in: 2...15, step: 1)
+        StepRow(tr("First nudge"), text: tr("\(nudge) min"), value: $nudge, in: 2...15, step: 1)
             .onChange(of: nudge) { _, new in if new > limit { limit = new } }
         Hairline()
-        StepRow("Firm alert", text: "\(limit) min", value: $limit, in: 3...30, step: 1)
+        StepRow(tr("Firm alert"), text: tr("\(limit) min"), value: $limit, in: 3...30, step: 1)
             .onChange(of: limit) { _, new in if new < nudge { nudge = new } }
     }
 }

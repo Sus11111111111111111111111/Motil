@@ -6,10 +6,10 @@ enum PlanMoment: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .morning: return "Morning"
-        case .toilet: return "Bathroom visits"
-        case .day: return "Through the day"
-        case .evening: return "Evening"
+        case .morning: return tr("Morning")
+        case .toilet: return tr("Bathroom visits")
+        case .day: return tr("Through the day")
+        case .evening: return tr("Evening")
         }
     }
 
@@ -46,7 +46,7 @@ struct CarePlan: Equatable {
     static let basics = ["aftermeal", "short", "fiber", "water", "move"]
 
     static func make(profile: Profile, conditions: [UserCondition]) -> CarePlan {
-        let infos = conditions.map { ConditionLibrary.info(for: $0) }
+        let infos = conditions.map { ConditionLibrary.info(for: $0, minor: profile.isMinor) }
         // Steps that help several conditions come first.
         var counts: [String: Int] = [:]
         var order: [String] = []
@@ -68,20 +68,31 @@ struct CarePlan: Equatable {
 
     static func outlook(_ course: ConditionInfo.Course) -> String {
         switch course {
-        case .heals(let range): return "Usually settles in \(span(range))"
-        case .ongoing: return "Long-term. The aim is more calm days"
-        case .clinicianLed: return "Your clinician sets the pace"
+        case .heals(let range): return tr("Usually settles in \(span(range))")
+        case .ongoing: return tr("Long-term. The aim is more calm days")
+        case .clinicianLed: return tr("Your clinician sets the pace")
         }
     }
 
     static func span(_ days: ClosedRange<Int>) -> String {
-        func unit(_ size: Int, _ name: String) -> String {
+        func count(_ size: Int) -> (low: Int, high: Int) {
             let low = max(1, Int((Double(days.lowerBound) / Double(size)).rounded()))
-            let high = max(low, Int((Double(days.upperBound) / Double(size)).rounded()))
-            return low == high ? "about \(low) \(name)\(low == 1 ? "" : "s")" : "\(low) to \(high) \(name)s"
+            return (low, max(low, Int((Double(days.upperBound) / Double(size)).rounded())))
         }
-        if days.upperBound <= 14 { return unit(1, "day") }
-        return days.upperBound < 112 ? unit(7, "week") : unit(30, "month")
+        // The higher number decides the plural, so the lower one goes in as plain text.
+        if days.upperBound <= 14 {
+            let (low, high) = count(1)
+            if low < high { return tr("\(String(low)) to \(high) days") }
+            return low == 1 ? tr("about 1 day") : tr("about \(low) days")
+        }
+        if days.upperBound < 112 {
+            let (low, high) = count(7)
+            if low < high { return tr("\(String(low)) to \(high) weeks") }
+            return low == 1 ? tr("about 1 week") : tr("about \(low) weeks")
+        }
+        let (low, high) = count(30)
+        if low < high { return tr("\(String(low)) to \(high) months") }
+        return low == 1 ? tr("about 1 month") : tr("about \(low) months")
     }
 }
 
@@ -90,43 +101,43 @@ struct Cheer: Equatable {
     var title: String
     var body: String
 
-    static func today(_ data: AppData, now: Date = Date(), calendar: Calendar = .current) -> Cheer {
+    static func today(_ data: AppData, now: Date = Date(), calendar: Calendar = .app) -> Cheer {
         let streak = Streak.compute(data, now: now, calendar: calendar)
         let last = data.stools.filter { $0.date <= now }.max { $0.date < $1.date }
         let trend = data.activeConditions.map(\.startDate).min().map { RecoveryEngine.trend(data, since: $0, now: now) }
 
         if AlertEngine.alerts(data, now: now, calendar: calendar).contains(where: { $0.level >= .urgent }) {
-            return Cheer(title: "Getting checked is part of healing", body: "Something in your logs needs a clinician's eye first. Your plan will still be here afterwards.")
+            return Cheer(title: tr("Getting checked is part of healing"), body: tr("Something in your logs needs a clinician's eye first. Your plan will still be here afterwards."))
         }
         if let last, now.timeIntervalSince(last.date) < 86400, RecoveryEngine.isRough(last) {
-            return Cheer(title: "One rough visit isn't a step back to zero", body: "Healing goes up and down. Drink something, be gentle with yourself, and go again tomorrow.")
+            return Cheer(title: tr("One rough visit isn't a step back to zero"), body: tr("Healing goes up and down. Drink something, be gentle with yourself, and go again tomorrow."))
         }
         if trend == .improving {
-            return Cheer(title: "Your days are getting easier", body: "Your logs show less trouble than before. What you're doing seems to suit you, so keep it going.")
+            return Cheer(title: tr("Your days are getting easier"), body: tr("Your logs show less trouble than before. What you're doing seems to suit you, so keep it going."))
         }
         if streak.loggedToday && Streak.milestones.contains(streak.current) {
-            return Cheer(title: "\(streak.current) days in a row", body: "That's real commitment to your own health. Be proud of it.")
+            return Cheer(title: tr("\(streak.current) days in a row"), body: tr("That's real commitment to your own health. Be proud of it."))
         }
         let active = activeDays(data, now: now, calendar: calendar).filter { $0 }.count
         if active >= 5 {
-            return Cheer(title: "\(active) of the last 7 days on plan", body: "This is how habits form. You're showing up for yourself.")
+            return Cheer(title: tr("\(active) of the last 7 days on plan"), body: tr("This is how habits form. You're showing up for yourself."))
         }
         if active == 0 {
-            return Cheer(title: "Start with one small thing", body: "Pick the easiest step below. One is enough for today.")
+            return Cheer(title: tr("Start with one small thing"), body: tr("Pick the easiest step below. One is enough for today."))
         }
         return lines[Day.between(Date(timeIntervalSince1970: 0), now, calendar) % lines.count]
     }
 
-    static let lines: [Cheer] = [
-        Cheer(title: "Slow is still forward", body: "Your gut likes routine more than effort. Small steps, most days, do the work."),
-        Cheer(title: "You're not the only one", body: "Gut and bottom problems are very common. Looking after yours is nothing to be shy about."),
-        Cheer(title: "You know your body best", body: "Every log makes the picture clearer, for you and for your doctor."),
-        Cheer(title: "Missed a step? That's fine", body: "Plans bend. Pick it up again with the next meal or the next visit."),
-    ]
+    static var lines: [Cheer] { [
+        Cheer(title: tr("Slow is still forward"), body: tr("Your gut likes routine more than effort. Small steps, most days, do the work.")),
+        Cheer(title: tr("You're not the only one"), body: tr("Gut and bottom problems are very common. Looking after yours is nothing to be shy about.")),
+        Cheer(title: tr("You know your body best"), body: tr("Every log makes the picture clearer, for you and for your doctor.")),
+        Cheer(title: tr("Missed a step? That's fine"), body: tr("Plans bend. Pick it up again with the next meal or the next visit.")),
+    ] }
 
     /// Whether at least one plan step was ticked on each of the last seven days, oldest first.
-    static func activeDays(_ data: AppData, now: Date = Date(), calendar: Calendar = .current) -> [Bool] {
-        let ticked = Set(data.planTicks.map(\.day))
+    static func activeDays(_ data: AppData, now: Date = Date(), calendar: Calendar = .app) -> [Bool] {
+        let ticked = Set(data.planTicks.filter { !$0.taskID.hasPrefix("baby-") }.map(\.day))
         return (0..<7).reversed().map { ticked.contains(Day.key(Day.adding(-$0, to: now, calendar), calendar)) }
     }
 }

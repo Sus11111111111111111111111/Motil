@@ -6,8 +6,12 @@ import Foundation
 /// link between transit and stool form come from published studies (see `Sources`). The size of
 /// each food's pull is the app's own conservative setting, and the person's own logs outweigh it.
 struct StoolForecast: Equatable {
-    enum Confidence: String { case low = "Low", medium = "Medium", good = "Good" }
-    enum Likelihood: String { case likely = "Likely", possible = "Possible" }
+    enum Confidence: String { case low = "Low", medium = "Medium", good = "Good"
+        var title: String { tr(key: rawValue) }
+    }
+    enum Likelihood: String { case likely = "Likely", possible = "Possible"
+        var title: String { tr(key: rawValue) }
+    }
 
     struct ColorGuess: Equatable, Identifiable {
         var color: StoolColor
@@ -42,11 +46,11 @@ struct StoolForecast: Equatable {
 
     var headline: String {
         switch expected {
-        case ..<2.5: return "Likely firm"
-        case ..<3.5: return "Slightly firm"
-        case ..<4.6: return "Likely well formed"
-        case ..<5.6: return "A little soft"
-        default: return "Likely loose"
+        case ..<2.5: return tr("Likely firm")
+        case ..<3.5: return tr("Slightly firm")
+        case ..<4.6: return tr("Likely well formed")
+        case ..<5.6: return tr("A little soft")
+        default: return tr("Likely loose")
         }
     }
 }
@@ -55,7 +59,7 @@ enum Forecaster {
     /// Typical whole-gut transit in healthy adults, from the PREDICT 1 blue-dye study.
     static let typicalTransit = 28.7
 
-    static func forecast(_ data: AppData, now: Date = Date(), calendar: Calendar = .current) -> StoolForecast {
+    static func forecast(_ data: AppData, now: Date = Date(), calendar: Calendar = .app) -> StoolForecast {
         let personal = personalTransit(data)
         let transit = personal ?? typicalTransit
         var drivers: [StoolForecast.Driver] = []
@@ -101,7 +105,7 @@ enum Forecaster {
         if let fiber = finishedFood.map({ data.fiber(on: $0, calendar) }).mean {
             if fiber < goal * 0.5 {
                 shift -= 0.4
-                drivers.append(.init(text: "Low fiber recently", effect: -0.4))
+                drivers.append(.init(text: tr("Low fiber recently"), effect: -0.4))
             } else if fiber >= goal * 0.9 {
                 goodFiber = true
             }
@@ -109,7 +113,7 @@ enum Forecaster {
         let finishedWater = waterDays.filter { !calendar.isDate($0, inSameDayAs: now) }
         if let water = finishedWater.map({ data.waterTotal(on: $0, calendar) }).mean, water < data.profile.waterGoal * 0.5 {
             shift -= 0.3
-            drivers.append(.init(text: "Low water recently", effect: -0.3))
+            drivers.append(.init(text: tr("Low water recently"), effect: -0.3))
         }
 
         // 4. Medicines that are known to change stool form.
@@ -123,7 +127,7 @@ enum Forecaster {
         if goodFiber {
             let toward = (4 - expected) * 0.25
             expected += toward
-            if abs(toward) >= 0.1 { drivers.append(.init(text: "Good fiber intake", effect: toward)) }
+            if abs(toward) >= 0.1 { drivers.append(.init(text: tr("Good fiber intake"), effect: toward)) }
         }
         expected = min(7, max(1, expected))
 
@@ -198,7 +202,7 @@ enum Forecaster {
     }
 
     private static func ago(_ hours: Double) -> String {
-        hours < 1.5 ? "about an hour ago" : (hours < 36 ? "\(Int(hours.rounded())) hours ago" : "\(Int((hours / 24).rounded())) days ago")
+        hours < 1.5 ? tr("about an hour ago") : (hours < 36 ? tr("\(Int(hours.rounded())) hours ago") : tr("\(Int((hours / 24).rounded())) days ago"))
     }
 
     private static func colors(_ data: AppData, now: Date, transit: Double, expected: Double,
@@ -210,14 +214,14 @@ enum Forecaster {
             let score = arrival(hours, transit) * min(1.5, entry.servings)
             if score > 0.35, score > (best[color]?.0 ?? 0) { best[color] = (score, "\(food.name), \(ago(hours))") }
         }
-        for m in medicines { if let color = m.color { best[color] = (1.2, "\(m.name) can do this") } }
+        for m in medicines { if let color = m.color { best[color] = (1.2, tr("\(m.name) can do this")) } }
         var guesses = best.map { StoolForecast.ColorGuess(color: $0.key, likelihood: $0.value.0 > 1 ? .likely : .possible, reason: $0.value.1) }
             .sorted { ($0.likelihood == .likely ? 0 : 1, $0.id) < ($1.likelihood == .likely ? 0 : 1, $1.id) }
         if expected >= 5.6, best[.green] == nil {
-            guesses.append(.init(color: .green, likelihood: .possible, reason: "Fast transit leaves bile less time to turn brown"))
+            guesses.append(.init(color: .green, likelihood: .possible, reason: tr("Fast transit leaves bile less time to turn brown")))
         }
         if !guesses.contains(where: { $0.likelihood == .likely && $0.color == .black }) {
-            guesses.insert(.init(color: .brown, likelihood: .likely, reason: "The usual color"), at: 0)
+            guesses.insert(.init(color: .brown, likelihood: .likely, reason: tr("The usual color")), at: 0)
         }
         return guesses
     }

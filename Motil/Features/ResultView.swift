@@ -25,9 +25,9 @@ struct ResultView: View {
                     }
                 }
             }
-            .screen("Logged", hasBack: false)
+            .screen(tr("Logged"), hasBack: false)
             .safeAreaInset(edge: .bottom) {
-                Button("Done") { store.flow = nil }
+                Button(tr("Done")) { store.flow = nil }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
@@ -53,10 +53,10 @@ struct ResultView: View {
         let close = abs(Double(log.form.rawValue) - expected) <= 1
         return Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text(close ? "As expected" : "A surprise").font(.app(.headline))
+                Text(close ? tr("As expected") : tr("A surprise")).font(.app(.headline))
                 Text(close
-                     ? "Your food pointed to type \(guess.rawValue), and you logged type \(log.form.rawValue)."
-                     : "Your food pointed to type \(guess.rawValue), but you logged type \(log.form.rawValue). Stress, sleep, medicine or a bug can all do that.")
+                     ? tr("Your food pointed to type \(guess.rawValue), and you logged type \(log.form.rawValue).")
+                     : tr("Your food pointed to type \(guess.rawValue), but you logged type \(log.form.rawValue). Stress, sleep, medicine or a bug can all do that."))
                     .font(.app(.subheadline)).foregroundStyle(.muted)
                 ForEach(log.residues) { residue in
                     Hairline()
@@ -72,8 +72,8 @@ struct ResultView: View {
         let cheer = Cheer.today(store.data)
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                PanelTitle(text: streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak",
-                           note: streak.next.map { "\($0 - streak.current) to go until \($0)" } ?? "")
+                PanelTitle(text: streak.current == 1 ? tr("1-day streak") : tr("\(streak.current)-day streak"),
+                           note: streak.next.map { tr("\($0 - streak.current) to go until \($0)") } ?? "")
                 if let next = streak.next { Bar(progress: Double(streak.current) / Double(next), colors: Spectrum.sea) }
                 Text(cheer.title).font(.app(.title3)).padding(.top, 4)
                 Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
@@ -91,11 +91,11 @@ struct StrainCard: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Strain estimate").font(.app(.headline))
+                    Text(tr("Strain estimate")).font(.app(.headline))
                     Spacer()
-                    Badge(text: estimate.level.rawValue, symbol: estimate.level.symbol, tone: estimate.level.tone)
+                    Badge(text: estimate.level.title, symbol: estimate.level.symbol, tone: estimate.level.tone)
                 }
-                Dial(progress: Double(estimate.score) / 100, value: "\(estimate.score)", unit: "/100", low: "Easy", high: "Hard")
+                Dial(progress: Double(estimate.score) / 100, value: "\(estimate.score)", unit: "/100", low: tr("Easy"), high: tr("Hard"))
                     .frame(maxWidth: 240)
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 6)
@@ -112,12 +112,12 @@ struct StrainCard: View {
 
     private func footnote(_ estimate: StrainEstimate) -> String {
         if estimate.usedHeartRate {
-            return "An estimate from how it felt, stool form, time and heart rate. No watch can measure pushing directly."
+            return tr("An estimate from how it felt, stool form, time and heart rate. No watch can measure pushing directly.")
         }
         if store.data.profile.healthOn && log.duration != nil {
-            return "No usable heart rate yet for this session. Apple Watch checks only every few minutes at rest, and readings can arrive late."
+            return tr("No usable heart rate yet for this session. Apple Watch checks only every few minutes at rest, and readings can arrive late.")
         }
-        let base = "An estimate from how it felt, stool form and time."
-        return HealthService.isAllowedBySigning ? base + " Connect Apple Health in Settings to add heart rate." : base
+        let base = tr("An estimate from how it felt, stool form and time.")
+        return HealthService.isAllowedBySigning ? base + tr(" Connect Apple Health in Settings to add heart rate.") : base
     }
 }

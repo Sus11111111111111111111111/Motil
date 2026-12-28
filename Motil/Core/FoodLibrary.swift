@@ -5,16 +5,16 @@ enum FoodGroup: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .vegetables: return "Vegetables"
-        case .fruit: return "Fruit"
-        case .grains: return "Grains"
-        case .legumes: return "Beans and lentils"
-        case .nutsSeeds: return "Nuts and seeds"
-        case .protein: return "Meat, fish, eggs"
-        case .dairy: return "Dairy"
-        case .drinks: return "Drinks"
-        case .treats: return "Snacks and extras"
-        case .custom: return "My foods"
+        case .vegetables: return tr("Vegetables")
+        case .fruit: return tr("Fruit")
+        case .grains: return tr("Grains")
+        case .legumes: return tr("Beans and lentils")
+        case .nutsSeeds: return tr("Nuts and seeds")
+        case .protein: return tr("Meat, fish, eggs")
+        case .dairy: return tr("Dairy")
+        case .drinks: return tr("Drinks")
+        case .treats: return tr("Snacks and extras")
+        case .custom: return tr("My foods")
         }
     }
 }
@@ -24,14 +24,14 @@ enum FoodTrait: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .lactose: return "Contains lactose"
-        case .gluten: return "Contains gluten"
-        case .fodmap: return "High FODMAP"
-        case .caffeine: return "Caffeine"
-        case .alcohol: return "Alcohol"
-        case .spicy: return "Spicy"
-        case .fatty: return "High fat"
-        case .sweetener: return "Sugar alcohols"
+        case .lactose: return tr("Contains lactose")
+        case .gluten: return tr("Contains gluten")
+        case .fodmap: return tr("High FODMAP")
+        case .caffeine: return tr("Caffeine")
+        case .alcohol: return tr("Alcohol")
+        case .spicy: return tr("Spicy")
+        case .fatty: return tr("High fat")
+        case .sweetener: return tr("Sugar alcohols")
         }
     }
 }
@@ -51,9 +51,17 @@ struct Food: Codable, Identifiable, Equatable {
 }
 
 enum FoodLibrary {
-    static let byID: [String: Food] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+    private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
+    static var byID: [String: Food] { index.value }
 
-    static let all: [Food] = [
+    private static let shown = PerLanguage { english.map { item in
+        var item = item
+        item.name = tr(key: item.name)
+        item.serving = tr(key: item.serving)
+        return item
+    } }
+    static var all: [Food] { shown.value }
+    private static let english: [Food] = [
         // Vegetables
         f("corn", "Sweet corn", "1 cup", .vegetables, 4, residue: .corn),
         f("salad", "Leafy salad", "2 cups", .vegetables, 2, 0.1, .green, .leafyGreens),

@@ -32,8 +32,8 @@ enum AlarmService {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
             guard AlarmManager.shared.authorizationState == .authorized else { return false }
-            let stop = AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.circle")
-            let alert = AlarmPresentation.Alert(title: "Time to get up", stopButton: stop)
+            let stop = AlarmButton(text: tr("Stop"), textColor: .white, systemImageName: "stop.circle")
+            let alert = AlarmPresentation.Alert(title: tr("Time to get up"), stopButton: stop)
             let attributes = AlarmAttributes<LimitAlarmMetadata>(
                 presentation: AlarmPresentation(alert: alert), metadata: LimitAlarmMetadata(), tintColor: Theme.accent)
             return (try? await AlarmManager.shared.schedule(id: limitID, configuration: .alarm(schedule: .fixed(date), attributes: attributes))) != nil

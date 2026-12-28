@@ -1,17 +1,17 @@
 import Foundation
 
 enum Day {
-    static func key(_ date: Date, _ calendar: Calendar = .current) -> String {
+    static func key(_ date: Date, _ calendar: Calendar = .app) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     /// Whole calendar days from `a` to `b`.
-    static func between(_ a: Date, _ b: Date, _ calendar: Calendar = .current) -> Int {
+    static func between(_ a: Date, _ b: Date, _ calendar: Calendar = .app) -> Int {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: a), to: calendar.startOfDay(for: b)).day ?? 0
     }
 
-    static func adding(_ days: Int, to date: Date, _ calendar: Calendar = .current) -> Date {
+    static func adding(_ days: Int, to date: Date, _ calendar: Calendar = .app) -> Date {
         calendar.date(byAdding: .day, value: days, to: date) ?? date
     }
 }
@@ -26,12 +26,12 @@ extension Array where Element == Double {
 }
 
 extension AppData {
-    func fiber(on day: Date, _ calendar: Calendar = .current) -> Double {
+    func fiber(on day: Date, _ calendar: Calendar = .app) -> Double {
         foods.filter { calendar.isDate($0.date, inSameDayAs: day) }
             .reduce(0) { $0 + (food($1.foodID)?.fiber ?? 0) * $1.servings }
     }
 
-    func waterTotal(on day: Date, _ calendar: Calendar = .current) -> Double {
+    func waterTotal(on day: Date, _ calendar: Calendar = .app) -> Double {
         water.filter { calendar.isDate($0.date, inSameDayAs: day) }.reduce(0) { $0 + $1.milliliters }
     }
 
@@ -57,16 +57,16 @@ extension AppData {
 
 /// What Motil's own calendar needs to draw one month.
 enum Month {
-    static func start(of date: Date, _ calendar: Calendar = .current) -> Date {
+    static func start(of date: Date, _ calendar: Calendar = .app) -> Date {
         calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? calendar.startOfDay(for: date)
     }
 
-    static func adding(_ months: Int, to date: Date, _ calendar: Calendar = .current) -> Date {
+    static func adding(_ months: Int, to date: Date, _ calendar: Calendar = .app) -> Date {
         calendar.date(byAdding: .month, value: months, to: date) ?? date
     }
 
     /// Every day of the month, after as many blanks as it takes to line up with the weekday names.
-    static func cells(of date: Date, _ calendar: Calendar = .current) -> [Date?] {
+    static func cells(of date: Date, _ calendar: Calendar = .app) -> [Date?] {
         let first = start(of: date, calendar)
         let count = calendar.range(of: .day, in: .month, for: first)?.count ?? 0
         let blanks = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
@@ -74,14 +74,14 @@ enum Month {
     }
 
     /// Short weekday names, starting with the first day of the week where the person lives.
-    static func weekdays(_ calendar: Calendar = .current) -> [String] {
+    static func weekdays(_ calendar: Calendar = .app) -> [String] {
         let names = calendar.veryShortStandaloneWeekdaySymbols
         let shift = calendar.firstWeekday - 1
         return Array(names[shift...] + names[..<shift])
     }
 
     /// The same time of day on another day.
-    static func moving(_ date: Date, to day: Date, _ calendar: Calendar = .current) -> Date {
+    static func moving(_ date: Date, to day: Date, _ calendar: Calendar = .app) -> Date {
         let time = calendar.dateComponents([.hour, .minute, .second], from: date)
         return calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0, of: day) ?? day
     }

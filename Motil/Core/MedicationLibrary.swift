@@ -16,13 +16,23 @@ struct MedicationInfo: Identifiable, Equatable {
 
 /// General label information. The app never suggests a dose: people enter their own from the label or prescription.
 enum MedicationLibrary {
-    static let byID: [String: MedicationInfo] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+    private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
+    static var byID: [String: MedicationInfo] { index.value }
 
     /// Applied to the skin rather than swallowed. Listed separately so they are easy to find.
     static let topical: Set<String> = ["hydrocortisone", "witchhazel", "lidocaine", "nitroglycerin", "ccb", "imiquimod",
                                        "povidone", "barrier", "phenylephrine", "antifungal", "antibioticointment"]
 
-    static let all: [MedicationInfo] = [
+    private static let shown = PerLanguage { english.map { item in
+        var item = item
+        item.name = tr(key: item.name)
+        item.purpose = tr(key: item.purpose)
+        item.howTo = item.howTo.map { tr(key: $0) }
+        item.caution = item.caution.map { tr(key: $0) }
+        return item
+    } }
+    static var all: [MedicationInfo] { shown.value }
+    private static let english: [MedicationInfo] = [
         MedicationInfo(
             id: "hydrocortisone", name: "Hydrocortisone hemorrhoid cream",
             purpose: "Calms swelling and itching around the anus.",

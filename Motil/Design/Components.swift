@@ -75,9 +75,9 @@ struct PageHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
-                Text(title).font(.app(.largeTitle)).tracking(-0.8).lineLimit(1)
-                Text(title).font(.custom("Outfit-Regular", size: 34, relativeTo: .largeTitle)).tracking(-0.8).lineLimit(1)
-                Text(title).font(.app(.title)).tracking(-0.5)
+                Text(title).font(.app(.largeTitle)).tracking(Typeface.tracking(-0.8)).lineLimit(1)
+                Text(title).font(.custom(Typeface.outfit(.regular), size: 34, relativeTo: .largeTitle)).tracking(Typeface.tracking(-0.8)).lineLimit(1)
+                Text(title).font(.app(.title)).tracking(Typeface.tracking(-0.5))
             }
             .accessibilityAddTraits(.isHeader)
             Text(detail).font(.app(.footnote)).foregroundStyle(.muted)
@@ -92,7 +92,7 @@ struct SectionTitle: View {
     var body: some View {
         Text(text)
             .font(.app(.title2))
-            .tracking(-0.3)
+            .tracking(Typeface.tracking(-0.3))
             .padding(.top, 14)
             .padding(.horizontal, 6)
             .accessibilityAddTraits(.isHeader)
@@ -109,7 +109,7 @@ struct BigNumber: View {
     var body: some View {
         (Text(value).font(.numeral(size))
             + Text(unit.isEmpty ? "" : " " + unit).font(.numeral(size * 0.7, light: true)).foregroundColor(washInk?.opacity(0.9) ?? Theme.faint))
-            .tracking(-size * 0.02)
+            .tracking(Typeface.tracking(-size * 0.02))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
     }
@@ -393,7 +393,7 @@ struct AlertCard: View {
                                 .foregroundStyle(.muted)
                                 .frame(width: 44, height: 32)
                         }
-                        .accessibilityLabel("Dismiss")
+                        .accessibilityLabel(tr("Dismiss"))
                     }
                 }
                 Text(alert.title).font(.app(.headline))
@@ -416,7 +416,7 @@ struct SourceLinks: View {
                                 Text(source.publisher).font(.app(.caption)).foregroundStyle(.muted)
                             }
                             Spacer()
-                            Icon("arrow-up-right", size: 14).foregroundStyle(.muted)
+                            Icon("arrow-up-right", size: 14, turns: true).foregroundStyle(.muted)
                         }
                         .foregroundStyle(Theme.ink)
                     }
@@ -450,11 +450,11 @@ enum Format {
     }
 
     static func number(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...1)))
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(Language.locale))
     }
 
     static func ago(_ date: Date, now: Date = Date()) -> String {
-        if now.timeIntervalSince(date) < 60 { return "just now" }
-        return date.formatted(.relative(presentation: .named))
+        if now.timeIntervalSince(date) < 60 { return tr("just now") }
+        return date.formatted(.relative(presentation: .named).locale(Language.locale))
     }
 }

@@ -9,6 +9,9 @@ struct MotilApp: App {
     var body: some Scene {
         WindowGroup {
             WindowReader { RootView() }
+                .spoken()
+                // A new language redraws everything from the start.
+                .id(store.language)
                 .debugCanvas()
                 .environment(store)
                 .font(.app(.body))

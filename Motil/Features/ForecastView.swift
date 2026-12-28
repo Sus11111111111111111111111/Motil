@@ -11,16 +11,16 @@ struct ForecastView: View {
                     StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown).frame(height: 130)
                     Text(forecast.headline).font(.app(.title2))
                     ScaleBar(low: forecast.low, high: forecast.high, value: forecast.expected)
-                    Text("Confidence: \(forecast.confidence.rawValue.lowercased()). It grows as you log more meals and movements.")
+                    Text(tr("Confidence: \(forecast.confidence.title.lowercased()). It grows as you log more meals and movements."))
                         .font(.app(.footnote)).foregroundStyle(.muted).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
             }
 
-            SectionTitle(text: "What's shaping it")
+            SectionTitle(text: tr("What's shaping it"))
             Card {
                 if forecast.drivers.isEmpty {
-                    Text("Nothing you logged is pulling it firmer or looser right now, so this is based on your usual.")
+                    Text(tr("Nothing you logged is pulling it firmer or looser right now, so this is based on your usual."))
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                 } else {
                     VStack(spacing: 14) {
@@ -28,7 +28,7 @@ struct ForecastView: View {
                             HStack {
                                 Text(driver.text).font(.app(.subheadline))
                                 Spacer()
-                                IconText(driver.effect > 0 ? "Softer" : "Firmer", icon: driver.effect > 0 ? "arrow-right" : "arrow-left", size: 14)
+                                IconText(driver.effect > 0 ? tr("Softer") : tr("Firmer"), icon: driver.effect > 0 ? "arrow-right" : "arrow-left", size: 14)
                                     .font(.app(.subheadline)).foregroundStyle(.muted)
                             }
                         }
@@ -36,35 +36,35 @@ struct ForecastView: View {
                 }
             }
 
-            SectionTitle(text: "Color")
+            SectionTitle(text: tr("Color"))
             Card {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(forecast.colors) { guess in
                         HStack(spacing: 12) {
                             Circle().fill(guess.color.swatch).frame(width: 28, height: 28)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(guess.color.title) · \(guess.likelihood.rawValue.lowercased())").font(.app(.subheadline, .medium))
+                                Text("\(guess.color.title) · \(guess.likelihood.title.lowercased())").font(.app(.subheadline, .medium))
                                 Text(guess.reason).font(.app(.footnote)).foregroundStyle(.muted)
                             }
                         }
                     }
                     if forecast.colors.contains(where: { $0.color == .red || $0.color == .black }) {
-                        Text("Food and medicine can explain red or black, but so can bleeding. If you aren't sure, contact a doctor.")
+                        Text(tr("Food and medicine can explain red or black, but so can bleeding. If you aren't sure, contact a doctor."))
                             .font(.app(.footnote)).foregroundStyle(Theme.bad)
                     }
                 }
             }
 
-            SectionTitle(text: "What may come out whole")
+            SectionTitle(text: tr("What may come out whole"))
             Card {
                 if forecast.residues.isEmpty {
-                    Text("Nothing you logged is likely to be visible in the next one.")
+                    Text(tr("Nothing you logged is likely to be visible in the next one."))
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(forecast.residues) { guess in
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("\(guess.residue.title) · \(guess.likelihood.rawValue.lowercased())").font(.app(.subheadline, .medium))
+                                Text("\(guess.residue.title) · \(guess.likelihood.title.lowercased())").font(.app(.subheadline, .medium))
                                 Text(guess.reason).font(.app(.footnote)).foregroundStyle(.muted)
                                 Text(guess.residue.why).font(.app(.footnote)).foregroundStyle(.muted)
                             }
@@ -73,24 +73,24 @@ struct ForecastView: View {
                 }
             }
 
-            SectionTitle(text: "How this works")
+            SectionTitle(text: tr("How this works"))
             Card {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(transitText).font(.app(.subheadline))
-                    Text("The size of each food's effect is a cautious setting in the app, not a clinical measurement. Your own logs count for more over time.")
+                    Text(tr("The size of each food's effect is a cautious setting in the app, not a clinical measurement. Your own logs count for more over time."))
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                     SourceLinks(ids: ["transit", "bristol", "undigested", "color"])
                 }
             }
         }
-        .screen("Forecast")
+        .screen(tr("Forecast"))
     }
 
     private var transitText: String {
         let hours = Int(forecast.transitHours.rounded())
         return forecast.transitIsPersonal
-            ? "Your own food takes about \(hours) hours to come through, based on the foods you spotted."
-            : "Food takes about \(hours) hours to come through on average. Log corn or seeds and mark when you see them, and Motil will learn your own time."
+            ? tr("Your own food takes about \(hours) hours to come through, based on the foods you spotted.")
+            : tr("Food takes about \(hours) hours to come through on average. Log corn or seeds and mark when you see them, and Motil will learn your own time.")
     }
 }
 
@@ -115,16 +115,17 @@ struct ScaleBar: View {
             }
             .frame(height: 20)
             HStack {
-                Text("Solid")
+                Text(tr("Solid"))
                 Spacer()
-                Text("Typical")
+                Text(tr("Typical"))
                 Spacer()
-                Text("Liquid")
+                Text(tr("Liquid"))
             }
             .font(.app(.caption))
             .foregroundStyle(.muted)
         }
+        .scaleDirection()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Expected type \(Int(value.rounded())), range \(Int(low.rounded())) to \(Int(high.rounded()))")
+        .accessibilityLabel(tr("Expected type \(Int(value.rounded())), range \(Int(low.rounded())) to \(Int(high.rounded()))"))
     }
 }

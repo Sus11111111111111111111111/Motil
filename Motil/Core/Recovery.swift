@@ -1,7 +1,9 @@
 import Foundation
 
 struct RecoveryStatus: Equatable {
-    enum Trend: String { case improving = "Improving", steady = "Steady", worse = "Getting worse", unknown = "Not enough logs yet" }
+    enum Trend: String { case improving = "Improving", steady = "Steady", worse = "Getting worse", unknown = "Not enough logs yet"
+        var title: String { tr(key: rawValue) }
+    }
     enum Kind: Equatable {
         /// Counting towards a window of dates.
         case window(earliest: Date, latest: Date, progress: Double, daysLeft: ClosedRange<Int>)
@@ -24,8 +26,8 @@ enum RecoveryEngine {
     /// Each setback day moves the window by one day, up to this many. It is the app's rule of thumb, shown as such.
     static let maximumShift = 14
 
-    static func status(_ condition: UserCondition, data: AppData, now: Date = Date(), calendar: Calendar = .current) -> RecoveryStatus {
-        let info = ConditionLibrary.info(for: condition)
+    static func status(_ condition: UserCondition, data: AppData, now: Date = Date(), calendar: Calendar = .app) -> RecoveryStatus {
+        let info = ConditionLibrary.info(for: condition, minor: data.profile.isMinor)
         let trend = self.trend(data, since: condition.startDate, now: now)
         let elapsed = max(0, Day.between(condition.startDate, now, calendar))
         let setbacks = info.strainSensitive ? setbackDays(data, since: condition.startDate, now: now, calendar: calendar) : 0
@@ -110,24 +112,25 @@ enum RecoveryEngine {
 
     private static func message(_ info: ConditionInfo, kind: RecoveryStatus.Kind, trend: RecoveryStatus.Trend, setbacks: Int) -> String {
         if trend == .worse {
-            return "The last week was harder than the one before. That can happen, but if it continues, call your clinician."
+            return tr("The last week was harder than the one before. That can happen, but if it continues, call your clinician.")
         }
         switch kind {
         case .overdue:
-            return "This is taking longer than usual. That isn't your fault, and it is a good reason to have it looked at again."
+            return tr("This is taking longer than usual. That isn't your fault, and it is a good reason to have it looked at again.")
         case .window(_, _, let progress, _):
-            if trend == .improving { return "You're feeling better than last week. Keep your plan going, even on good days." }
+            if trend == .improving { return tr("You're feeling better than last week. Keep your plan going, even on good days.") }
             if setbacks > 0 && info.strainSensitive {
-                return "Hard stools or straining on \(setbacks == 1 ? "1 day" : "\(setbacks) days") may slow healing. Fiber, water and short visits help most."
+                return setbacks == 1 ? tr("Hard stools or straining on 1 day may slow healing. Fiber, water and short visits help most.")
+                    : tr("Hard stools or straining on \(setbacks) days may slow healing. Fiber, water and short visits help most.")
             }
-            return progress < 0.34 ? "Early days. Soft stool and small daily habits do the work now."
-                : "You're well into it. Healing tissue is still fragile, so keep going."
+            return progress < 0.34 ? tr("Early days. Soft stool and small daily habits do the work now.")
+                : tr("You're well into it. Healing tissue is still fragile, so keep going.")
         case .calm(let days, let best):
-            if days == 0 { return "Rough days happen. Today's log still helps you and your clinician see the pattern." }
-            if days >= best && days >= 3 { return "This is your longest calm stretch so far." }
-            return "\(days == 1 ? "1 calm day" : "\(days) calm days") and counting."
+            if days == 0 { return tr("Rough days happen. Today's log still helps you and your clinician see the pattern.") }
+            if days >= best && days >= 3 { return tr("This is your longest calm stretch so far.") }
+            return days == 1 ? tr("1 calm day and counting.") : tr("\(days) calm days and counting.")
         case .none:
-            return "Follow your care team's plan. Your logs here can help them see how it's going."
+            return tr("Follow your care team's plan. Your logs here can help them see how it's going.")
         }
     }
 }
@@ -139,12 +142,12 @@ struct Adherence: Equatable {
 }
 
 extension AppData {
-    func isTaken(_ med: UserMedication, slot: ClockTime, on day: Date, _ calendar: Calendar = .current) -> Bool {
+    func isTaken(_ med: UserMedication, slot: ClockTime, on day: Date, _ calendar: Calendar = .app) -> Bool {
         doses.contains { $0.medicationID == med.id && $0.slot == slot.key && calendar.isDate($0.date, inSameDayAs: day) }
     }
 
     /// Scheduled doses taken over the last seven days, counting only times that have passed.
-    func adherence(_ med: UserMedication, now: Date = Date(), calendar: Calendar = .current) -> Adherence {
+    func adherence(_ med: UserMedication, now: Date = Date(), calendar: Calendar = .app) -> Adherence {
         var taken = 0, due = 0
         for offset in 0..<7 {
             let day = Day.adding(-offset, to: now, calendar)
@@ -160,14 +163,14 @@ extension AppData {
     }
 
     /// Tells people when an over-the-counter limit or their own course length has been reached.
-    func courseNotice(_ med: UserMedication, now: Date = Date(), calendar: Calendar = .current) -> String? {
+    func courseNotice(_ med: UserMedication, now: Date = Date(), calendar: Calendar = .app) -> String? {
         let day = Day.between(med.startDate, now, calendar) + 1
         if let course = med.courseDays {
-            if day > course { return "Your \(course)-day course has ended. Check with your prescriber before carrying on." }
-            return "Day \(day) of \(course)"
+            if day > course { return tr("Your \(course)-day course has ended. Check with your prescriber before carrying on.") }
+            return tr("Day \(day) of \(course)")
         }
         if let limit = MedicationLibrary.byID[med.medicationID]?.selfCareLimit, day > limit {
-            return "Over \(limit) days. Without a prescription, labels say to check with a doctor now."
+            return tr("Over \(limit) days. Without a prescription, labels say to check with a doctor now.")
         }
         return nil
     }

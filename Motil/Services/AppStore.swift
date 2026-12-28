@@ -52,7 +52,7 @@ final class AppStore {
         case .recovered:
             canSave = true
             cloud.dataWasLost(newInstall: false)
-            notice = "Your saved data couldn't be read, so Motil started fresh. The old file was kept on this device."
+            notice = tr("Your saved data couldn't be read, so Motil started fresh. The old file was kept on this device.")
         case .unavailable:
             canSave = false
         }
@@ -66,7 +66,7 @@ final class AppStore {
             try storage.save(data)
             cloud.dataChanged()
         } catch {
-            notice = "Your last change couldn't be saved. Check that your device has free space."
+            notice = tr("Your last change couldn't be saved. Check that your device has free space.")
         }
     }
 
@@ -82,9 +82,79 @@ final class AppStore {
 
     func becameActive() async {
         if storage != nil && !canSave { load() }
-        if canSave { cloud.start() }
+        if canSave {
+            countOpening()
+            cloud.start()
+        }
         await notifications.refresh(data)
         await refreshHealth()
+    }
+
+    /// The first opening of the day keeps the streak going, with nothing to tap.
+    private func countOpening() {
+        var copy = data
+        if copy.countOpening() { change { $0 = copy } }
+    }
+
+    // MARK: Language
+
+    private(set) var language = Language.current
+
+    func speak(_ new: Language) {
+        guard new != language else { return }
+        Language.current = new
+        language = new
+        Task { await notifications.refresh(data) }
+    }
+
+    // MARK: Baby
+
+    func save(_ baby: Baby) {
+        change {
+            $0.baby = baby
+            $0.babyMode = true
+        }
+        countOpening()
+        Task { await notifications.refresh(data) }
+    }
+
+    /// Shows the baby's side or the person's own side.
+    func show(baby: Bool) { change { $0.babyMode = baby } }
+
+    func save(_ log: DiaperLog) {
+        change { data in
+            if let i = data.diaperLogs.firstIndex(where: { $0.id == log.id }) { data.diaperLogs[i] = log } else { data.diaperLogs.append(log) }
+        }
+        Task { await notifications.refresh(data) }
+    }
+
+    func save(_ feed: FeedLog) {
+        change { data in
+            if let i = data.feedLogs.firstIndex(where: { $0.id == feed.id }) { data.feedLogs[i] = feed } else { data.feedLogs.append(feed) }
+        }
+        Task { await notifications.refresh(data) }
+    }
+
+    func deleteDiaper(_ id: UUID) { change { $0.diaperLogs.removeAll { $0.id == id } } }
+    func deleteFeed(_ id: UUID) { change { $0.feedLogs.removeAll { $0.id == id } } }
+
+    func saveBabyCondition(_ condition: UserCondition) {
+        change { data in
+            if let i = data.babyCare.firstIndex(where: { $0.id == condition.id }) { data.babyCare[i] = condition } else { data.babyCare.append(condition) }
+        }
+    }
+    func deleteBabyCondition(_ id: UUID) { change { $0.babyCare.removeAll { $0.id == id } } }
+
+    /// Removes the baby with every diaper, feed and condition.
+    func removeBaby() {
+        change { data in
+            data.baby = nil
+            data.diapers = nil
+            data.feeds = nil
+            data.babyConditions = nil
+            data.babyMode = nil
+            data.planTicks.removeAll { $0.taskID.hasPrefix("baby-") }
+        }
     }
 
     // MARK: Session
@@ -153,7 +223,7 @@ final class AppStore {
 
     func undoWater() {
         change { data in
-            if let i = data.water.lastIndex(where: { Calendar.current.isDateInToday($0.date) }) { data.water.remove(at: i) }
+            if let i = data.water.lastIndex(where: { Calendar.app.isDateInToday($0.date) }) { data.water.remove(at: i) }
         }
     }
 
@@ -190,7 +260,7 @@ final class AppStore {
     func toggleDose(_ med: UserMedication, slot: ClockTime?) {
         change { data in
             if let slot, let i = data.doses.firstIndex(where: {
-                $0.medicationID == med.id && $0.slot == slot.key && Calendar.current.isDateInToday($0.date)
+                $0.medicationID == med.id && $0.slot == slot.key && Calendar.app.isDateInToday($0.date)
             }) {
                 data.doses.remove(at: i)
             } else {
@@ -221,7 +291,9 @@ final class AppStore {
             data.profile.onboarded = true
             data.conditions = conditionIDs.map { UserCondition(conditionID: $0, startDate: Date()) }
             data.medications = medications
+            data.babyMode = false
         }
+        countOpening()
         Task {
             await notifications.refresh(data)
             await refreshHealth()

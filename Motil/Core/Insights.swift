@@ -14,12 +14,12 @@ struct FoodPattern: Identifiable, Equatable {
 }
 
 enum Insights {
-    static func inRange(_ data: AppData, days: Int, now: Date = Date(), calendar: Calendar = .current) -> [StoolLog] {
+    static func inRange(_ data: AppData, days: Int, now: Date = Date(), calendar: Calendar = .app) -> [StoolLog] {
         let start = calendar.startOfDay(for: Day.adding(-(days - 1), to: now, calendar))
         return data.stools.filter { $0.date >= start && $0.date <= now }.sorted { $0.date < $1.date }
     }
 
-    static func daily(_ days: Int, now: Date = Date(), calendar: Calendar = .current, _ value: (Date) -> Double) -> [DayValue] {
+    static func daily(_ days: Int, now: Date = Date(), calendar: Calendar = .app, _ value: (Date) -> Double) -> [DayValue] {
         (0..<days).reversed().map {
             let d = calendar.startOfDay(for: Day.adding(-$0, to: now, calendar))
             return DayValue(date: d, value: value(d))
@@ -59,6 +59,20 @@ enum Insights {
 enum Export {
     static var fileURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Motil logs.csv") }
 
+    /// The baby's diapers and feeds, in one list by time.
+    static func babyCSV(_ data: AppData) -> String {
+        let iso = ISO8601DateFormatter()
+        var rows: [(Date, [String])] = data.diaperLogs.map { log in
+            (log.date, ["diaper", log.wet ? tr("yes") : tr("no"), log.stool?.title ?? "", log.isDirty ? log.color.title : "", log.isDirty ? log.blood.title : "",
+                        log.signs.map(\.title).joined(separator: "; "), "", "", log.note])
+        }
+        rows += data.feedLogs.map { feed in
+            (feed.date, ["feed", "", "", "", "", "", feed.kind.title, feed.milliliters.map { "\(Int($0)) ml" } ?? feed.minutes.map { "\($0) min" } ?? "", feed.what])
+        }
+        let lines = rows.sorted { $0.0 < $1.0 }.map { ([iso.string(from: $0.0)] + $0.1).map(escape).joined(separator: ",") }
+        return (Language.isArabic ? "\u{FEFF}" : "") + (["date,kind,wet,stool,color,blood,signs,feed,amount,note"] + lines).joined(separator: "\n") + "\n"
+    }
+
     static func csv(_ data: AppData) -> String {
         let iso = ISO8601DateFormatter()
         var rows = ["date,minutes,passed,bristol_type,form,color,pain_0_10,effort_0_10,strain_estimate_0_100,bleeding,mucus,urgent,incomplete,undigested,warning_signs,hr_baseline,hr_peak,note"]
@@ -66,12 +80,12 @@ enum Export {
             let cells: [String] = [
                 iso.string(from: s.date),
                 s.minutes.map { String(format: "%.1f", $0) } ?? "",
-                s.passed ? "yes" : "no",
+                s.passed ? tr("yes") : tr("no"),
                 s.passed ? "\(s.form.rawValue)" : "",
                 s.passed ? s.form.title : "",
                 s.passed ? s.color.title : "",
                 "\(s.pain)", "\(s.effort)", "\(StrainEstimator.estimate(s).score)",
-                s.bleeding.title, s.mucus ? "yes" : "no", s.urgent ? "yes" : "no", s.incomplete ? "yes" : "no",
+                s.bleeding.title, s.mucus ? tr("yes") : tr("no"), s.urgent ? tr("yes") : tr("no"), s.incomplete ? tr("yes") : tr("no"),
                 s.residues.map(\.title).joined(separator: "; "),
                 s.warningSigns.map(\.title).joined(separator: "; "),
                 s.heart.map { "\(Int($0.baseline.rounded()))" } ?? "",
@@ -80,7 +94,8 @@ enum Export {
             ]
             rows.append(cells.map(escape).joined(separator: ","))
         }
-        return rows.joined(separator: "\n") + "\n"
+        // Without this mark, spreadsheets show Arabic as nonsense.
+        return (Language.isArabic ? "\u{FEFF}" : "") + rows.joined(separator: "\n") + "\n"
     }
 
     static func escape(_ cell: String) -> String {

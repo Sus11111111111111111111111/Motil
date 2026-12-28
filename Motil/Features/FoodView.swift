@@ -9,14 +9,14 @@ struct FoodView: View {
         let fiber = store.fiberToday
         Page(fills: true) {
             HStack(alignment: .bottom) {
-                PageHeader(title: "Food", detail: "What goes in shapes what comes out")
+                PageHeader(title: tr("Food"), detail: tr("What goes in shapes what comes out"))
                 Spacer(minLength: 8)
-                RoundButton(symbol: "plus", label: "Add food") { adding = true }
+                RoundButton(symbol: "plus", label: tr("Add food")) { adding = true }
             }
             TwoColumns {
-            DialCard(caption: "Fiber today", note: "\(Int((fiber / profile.fiberGoal * 100).rounded()))%", progress: fiber / profile.fiberGoal,
-                     value: Format.number(fiber), unit: "g", low: "0 g", high: "\(Int(profile.fiberGoal)) g",
-                     footer: fiber >= profile.fiberGoal ? "Goal reached. Nice work." : "About \(Format.number(profile.fiberGoal - fiber)) g to go\(fromHealth(.fiber))")
+            DialCard(caption: tr("Fiber today"), note: "\(Int((fiber / profile.fiberGoal * 100).rounded()))%", progress: fiber / profile.fiberGoal,
+                     value: Format.number(fiber), unit: "g", low: tr("0 g"), high: tr("\(Int(profile.fiberGoal)) g"),
+                     footer: fiber >= profile.fiberGoal ? tr("Goal reached. Nice work.") : tr("About \(Format.number(profile.fiberGoal - fiber)) g to go\(fromHealth(.fiber))"))
             waterCard
             NavigationLink { ForecastView(forecast: store.forecast()) } label: { ForecastCard(forecast: store.forecast()) }.buttonStyle(.plain)
             } trailing: {
@@ -28,7 +28,7 @@ struct FoodView: View {
 
     private func fromHealth(_ metric: HealthMetric) -> String {
         let value = store.healthToday(metric)
-        return value > 0 ? " · \(Format.number(value)) \(metric.unit) from Apple Health" : ""
+        return value > 0 ? tr(" · \(Format.number(value)) \(metric.unit) from Apple Health") : ""
     }
 
     private var waterCard: some View {
@@ -37,20 +37,20 @@ struct FoodView: View {
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Water today").font(.app(.headline))
-                    BigNumber(value: Format.number(water / 1000), unit: "L", size: 44)
-                    Text("of \(Format.number(goal / 1000)) L goal\(fromHealth(.water))").font(.app(.footnote, .medium)).foregroundStyle(.muted)
+                    Text(tr("Water today")).font(.app(.headline))
+                    BigNumber(value: Format.number(water / 1000), unit: tr("L"), size: 44)
+                    Text(tr("of \(Format.number(goal / 1000)) L goal\(fromHealth(.water))")).font(.app(.footnote, .medium)).foregroundStyle(.muted)
                 }
                 Spacer()
                 Contours(progress: water / goal).frame(width: 150, height: 62).padding(.top, 6)
             }
             HStack(spacing: 10) {
-                Button("+ 250 ml") { store.addWater(250) }.buttonStyle(QuietButtonStyle(onWash: true))
-                Button("+ 500 ml") { store.addWater(500) }.buttonStyle(QuietButtonStyle(onWash: true))
+                Button(tr("+ 250 ml")) { store.addWater(250) }.buttonStyle(QuietButtonStyle(onWash: true))
+                Button(tr("+ 500 ml")) { store.addWater(500) }.buttonStyle(QuietButtonStyle(onWash: true))
                 Spacer(minLength: 0)
                 if store.data.waterTotal(on: Date()) > 0 {
                     Button { store.undoWater() } label: { Icon("undo-2", size: 18).frame(width: 44, height: 44) }.buttonStyle(.plain)
-                        .accessibilityLabel("Undo last water")
+                        .accessibilityLabel(tr("Undo last water"))
                 }
             }
         }
@@ -65,13 +65,13 @@ struct FoodView: View {
         if entries.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    PanelTitle(text: "What did you eat?")
-                    Text("Meals from the last three days shape your forecast.").font(.app(.subheadline)).foregroundStyle(.muted)
-                    Button("Add food") { adding = true }.buttonStyle(QuietButtonStyle())
+                    PanelTitle(text: tr("What did you eat?"))
+                    Text(tr("Meals from the last three days shape your forecast.")).font(.app(.subheadline)).foregroundStyle(.muted)
+                    Button(tr("Add food")) { adding = true }.buttonStyle(QuietButtonStyle())
                 }
             }
         } else {
-            let days = Dictionary(grouping: entries) { Calendar.current.startOfDay(for: $0.date) }
+            let days = Dictionary(grouping: entries) { Calendar.app.startOfDay(for: $0.date) }
             ForEach(days.keys.sorted(by: >), id: \.self) { day in
                 SectionTitle(text: title(for: day))
                 Card {
@@ -86,9 +86,9 @@ struct FoodView: View {
     }
 
     private func title(for day: Date) -> String {
-        if Calendar.current.isDateInToday(day) { return "Today" }
-        if Calendar.current.isDateInYesterday(day) { return "Yesterday" }
-        return day.formatted(.dateTime.weekday(.wide))
+        if Calendar.app.isDateInToday(day) { return tr("Today") }
+        if Calendar.app.isDateInYesterday(day) { return tr("Yesterday") }
+        return day.formatted(Language.dates.weekday(.wide))
     }
 }
 
@@ -101,20 +101,20 @@ private struct FoodRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(food?.name ?? "Removed food").font(.app(.subheadline, .medium))
-                Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(Format.number(entry.servings)) × \(food?.serving ?? "serving")")
+                Text(food?.name ?? tr("Removed food")).font(.app(.subheadline, .medium))
+                Text("\(entry.date.shown(date: .omitted, time: .shortened)) · \(Format.number(entry.servings)) × \(food?.serving ?? tr("serving"))")
                     .font(.app(.footnote)).foregroundStyle(.muted)
             }
             Spacer()
-            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.mono(12, medium: true)).foregroundStyle(.muted)
+            Text(tr("\(Format.number((food?.fiber ?? 0) * entry.servings)) g")).font(.mono(12, medium: true)).foregroundStyle(.muted)
             if isAsking {
-                Button("Delete", action: delete).buttonStyle(QuietButtonStyle())
+                Button(tr("Delete"), action: delete).buttonStyle(QuietButtonStyle())
             }
             Button { withAnimation(.easeOut(duration: 0.2)) { isAsking.toggle() } } label: {
                 Icon(isAsking ? "x" : "ellipsis", size: 18).foregroundStyle(.muted).frame(width: 40, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isAsking ? "Keep \(food?.name ?? "food")" : "Options for \(food?.name ?? "food")")
+            .accessibilityLabel(isAsking ? tr("Keep \(food?.name ?? tr("food"))") : tr("Options for \(food?.name ?? tr("food"))"))
         }
     }
 }
@@ -150,7 +150,7 @@ struct ForecastCard: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Your next stool").font(.app(.headline))
+                    Text(tr("Your next stool")).font(.app(.headline))
                     Spacer()
                     ArrowDot()
                 }
@@ -158,12 +158,12 @@ struct ForecastCard: View {
                     StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown).frame(width: 128, height: 76)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(forecast.headline).font(.app(.title3))
-                        Text("Around type \(forecast.form.rawValue)").font(.app(.subheadline)).foregroundStyle(.muted)
-                        Text("\(forecast.confidence.rawValue) confidence").font(.app(.subheadline)).foregroundStyle(.muted)
+                        Text(tr("Around type \(forecast.form.rawValue)")).font(.app(.subheadline)).foregroundStyle(.muted)
+                        Text(tr("\(forecast.confidence.title) confidence")).font(.app(.subheadline)).foregroundStyle(.muted)
                     }
                 }
                 if !forecast.residues.isEmpty {
-                    Text("You may notice " + forecast.residues.prefix(3).map { $0.residue.title.lowercased() }.formatted(.list(type: .and)))
+                    Text(tr("You may notice ") + forecast.residues.prefix(3).map { $0.residue.title.lowercased() }.formatted(.list(type: .and).locale(Language.locale)))
                         .font(.app(.subheadline))
                 }
             }
@@ -184,25 +184,25 @@ struct AddFoodView: View {
     private var results: [Food] {
         let all = store.data.customFoods + FoodLibrary.all
         let query = search.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        return query.isEmpty ? all : all.filter { Search.matches($0.name, query) }
     }
 
     var body: some View {
         Page {
-            InputField("Search foods", text: $search, icon: "search")
-            Card { DateRow("Eaten at", date: $date, parts: .both, to: Date()) }
+            InputField(tr("Search foods"), text: $search, icon: "search")
+            Card { DateRow(tr("Eaten at"), date: $date, parts: .both, to: Date()) }
             LazyVStack(alignment: .leading, spacing: Theme.gap) {
-                if search.isEmpty && !recents.isEmpty { group("Recent", recents) }
+                if search.isEmpty && !recents.isEmpty { group(tr("Recent"), recents) }
                 ForEach(FoodGroup.allCases.reversed()) { item in
                     let foods = results.filter { $0.group == item }
                     if !foods.isEmpty { group(item.title, foods) }
                 }
             }
-            RowGroup(note: "Fiber values are typical amounts per serving. Labels on packaged food are more exact.") {
-                ActionRow("Create a food", icon: "pencil-line") { creating = true }
+            RowGroup(note: tr("Fiber values are typical amounts per serving. Labels on packaged food are more exact.")) {
+                ActionRow(tr("Create a food"), icon: "pencil-line") { creating = true }
             }
         }
-        .screen("Add food", trailing: BarAction(title: "Done") { dismiss() }, hasBack: false)
+        .screen(tr("Add food"), trailing: BarAction(title: tr("Done")) { dismiss() }, hasBack: false)
         .sheet(isPresented: $creating) { CreateFoodView(name: search).panelSheet() }
     }
 
@@ -230,11 +230,11 @@ struct AddFoodView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(food.name).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                    Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.muted)
+                    Text(tr("\(food.serving) · \(Format.number(food.fiber)) g fiber")).font(.app(.footnote)).foregroundStyle(.muted)
                 }
                 Spacer()
                 if let count = added[food.id] {
-                    IconText("\(Int(count)) added", icon: "check", size: 14).font(.app(.footnote, .semibold)).foregroundStyle(Theme.good)
+                    IconText(tr("\(Int(count)) added"), icon: "check", size: 14).font(.app(.footnote, .semibold)).foregroundStyle(Theme.good)
                 } else {
                     Icon("plus", size: 18).foregroundStyle(Theme.accent)
                 }
@@ -257,15 +257,15 @@ struct CreateFoodView: View {
 
     var body: some View {
         Page {
-            InputField("Name", text: $name)
+            InputField(tr("Name"), text: $name)
             RowGroup {
-                StepRow("Fiber per serving", text: "\(Format.number(fiber)) g", value: $fiber, in: 0...40, step: 0.5)
+                StepRow(tr("Fiber per serving"), text: tr("\(Format.number(fiber)) g"), value: $fiber, in: 0...40, step: 0.5)
                 Hairline()
-                ChoiceRow("Visible pieces", options: [(nil, "None")] + Residue.allCases.map { (Optional($0), $0.title) }, selection: $residue)
+                ChoiceRow(tr("Visible pieces"), options: [(nil, tr("None"))] + Residue.allCases.map { (Optional($0), $0.title) }, selection: $residue)
                 Hairline()
-                ChoiceRow("Can change color to", options: [(nil, "No change")] + StoolColor.allCases.map { (Optional($0), $0.title) }, selection: $color)
+                ChoiceRow(tr("Can change color to"), options: [(nil, tr("No change"))] + StoolColor.allCases.map { (Optional($0), $0.title) }, selection: $color)
             }
-            RowGroup("Contains") {
+            RowGroup(tr("Contains")) {
                 FlowLayout {
                     ForEach(FoodTrait.allCases) { trait in
                         Chip(title: trait.title, selected: traits.contains(trait)) {
@@ -275,11 +275,11 @@ struct CreateFoodView: View {
                 }
             }
         }
-        .screen("New food", trailing: BarAction(title: "Save", isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, action: save), closes: true)
+        .screen(tr("New food"), trailing: BarAction(title: tr("Save"), isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, action: save), closes: true)
     }
 
     private func save() {
-        store.addCustomFood(Food(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces), serving: "1 serving",
+        store.addCustomFood(Food(id: UUID().uuidString, name: name.trimmingCharacters(in: .whitespaces), serving: tr("1 serving"),
                                  group: .custom, fiber: fiber, color: color, residue: residue,
                                  traits: FoodTrait.allCases.filter(traits.contains)))
         dismiss()

@@ -13,6 +13,7 @@ struct ConditionInfo: Identifiable, Hashable {
         case bowel = "Bowel"
         case upper = "Stomach and food intolerance"
         var id: String { rawValue }
+        var title: String { tr(key: rawValue) }
     }
 
     enum Course: Hashable {
@@ -36,11 +37,21 @@ struct ConditionInfo: Identifiable, Hashable {
     var tasks: [String]
     var seeDoctor: [String]
     var sources: [String]
+    /// What helps, when a condition needs more than daily steps.
+    var tips: [String] = []
 }
 
 enum CareTasks {
-    static let byID: [String: CareTask] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static let all: [CareTask] = [
+    private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
+    static var byID: [String: CareTask] { index.value }
+    private static let shown = PerLanguage { english.map { item in
+        var item = item
+        item.title = tr(key: item.title)
+        item.detail = tr(key: item.detail)
+        return item
+    } }
+    static var all: [CareTask] { shown.value }
+    private static let english: [CareTask] = [
         t("sitz", "Warm sitz bath", "10 to 20 minutes in plain warm water, ideally after a bowel movement. Pat dry.", "droplet"),
         t("fiber", "Reach your fiber goal", "Add fiber gradually over a few weeks to avoid gas and bloating.", "leaf"),
         t("water", "Drink through the day", "Fiber works best with enough fluid.", "glass-water"),
@@ -68,10 +79,25 @@ enum CareTasks {
 }
 
 enum ConditionLibrary {
-    static let byID: [String: ConditionInfo] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    static func info(for condition: UserCondition) -> ConditionInfo { byID[condition.conditionID] ?? other }
+    private static let index = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) }
+    static var byID: [String: ConditionInfo] { index.value }
+    static func info(for condition: UserCondition, minor: Bool = false) -> ConditionInfo {
+        let id = condition.conditionID
+        return (minor ? forMinors.value[id] : nil) ?? byID[id] ?? other
+    }
 
-    static let all: [ConditionInfo] = core + AnorectalConditions.all
+    /// The list for a person's age. Some conditions behave differently before 18.
+    static func all(minor: Bool) -> [ConditionInfo] { minor ? all.map { forMinors.value[$0.id] ?? $0 } : all }
+
+    private static let forMinors = PerLanguage { ["lactose": translated(Lactose.minors)] }
+
+    private static let shown = PerLanguage { english.map { item in
+        var item = item
+        item = translated(item)
+        return item
+    } }
+    static var all: [ConditionInfo] { shown.value }
+    private static let english: [ConditionInfo] = core + AnorectalConditions.all
 
     /// Shown first during setup. The full list is one tap away.
     static let common: Set<String> = ["hemorrhoids", "fissure-acute", "fissure-chronic", "abscess", "fistula", "fistulotomy", "itch"]
@@ -237,13 +263,7 @@ enum ConditionLibrary {
             tasks: ["glutenfree", "triggers", "medicine"],
             seeDoctor: ["Symptoms continue despite a strict diet", "Weight loss or anemia"],
             sources: ["celiac", "celiacheal"]),
-        ConditionInfo(
-            id: "lactose", name: "Lactose intolerance", group: .upper,
-            summary: "Lactose isn't fully digested, which can cause gas, cramps and loose stool.",
-            course: .ongoing, courseNote: "It is usually long-term but easy to manage. Many people can still have small amounts.",
-            tasks: ["lactosefree", "triggers"],
-            seeDoctor: ["Symptoms continue without lactose", "Weight loss or blood in stool"],
-            sources: ["lactose"]),
+        Lactose.adults,
         ConditionInfo(
             id: "gerd", name: "Acid reflux (GERD)", group: .upper,
             summary: "Stomach contents flow back into the food pipe.",
@@ -262,7 +282,20 @@ enum ConditionLibrary {
             sources: ["ulcer"]),
     ]
 
-    static let other = ConditionInfo(
+    static func translated(_ info: ConditionInfo) -> ConditionInfo {
+        var item = info
+        item.name = tr(key: item.name)
+        item.summary = tr(key: item.summary)
+        item.courseNote = tr(key: item.courseNote)
+        item.startLabel = tr(key: item.startLabel)
+        item.seeDoctor = item.seeDoctor.map { tr(key: $0) }
+        item.tips = item.tips.map { tr(key: $0) }
+        return item
+    }
+
+    private static let shownOther = PerLanguage { translated(englishOther) }
+    static var other: ConditionInfo { shownOther.value }
+    private static let englishOther = ConditionInfo(
         id: "other", name: "Something else", group: .bowel,
         summary: "A condition that isn't on the list. You can still track symptoms, medicine and calm days.",
         course: .clinicianLed, courseNote: "The app has no recovery range for this. If your clinician gave you a date, add it and the app will track towards it.",
