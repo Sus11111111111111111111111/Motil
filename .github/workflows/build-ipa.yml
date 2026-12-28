@@ -4,15 +4,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-env:
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   # One Mac does everything, because free Macs can be hard to get.
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - run: xcodebuild -version
       - run: swift test
       - run: ./scripts/build-ipa.sh
       - uses: actions/upload-artifact@v4
@@ -33,7 +32,7 @@ jobs:
   # Keeps one draft release up to date with the newest build. Drafts are visible only to people who can push.
   draft:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ipad-build'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
