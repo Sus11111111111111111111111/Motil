@@ -7,10 +7,9 @@ permissions:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
-  # One Mac does everything, because free Macs can be hard to get.
   build:
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: swift test
@@ -29,14 +28,24 @@ jobs:
           name: Motil-ipa
           path: build/Motil.ipa
           if-no-files-found: error
-      # Slow or missing screenshots never hold back a good IPA.
-      - run: ./scripts/screenshots.sh
-        continue-on-error: true
-        timeout-minutes: 40
+  # Four Macs take the pictures side by side. Slow or missing ones never hold back a good IPA.
+  screenshots:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [iphone, ipad, baby, arabic]
+    runs-on: macos-15
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/screenshots.sh ${{ matrix.set }}
+        timeout-minutes: 35
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.set }}
           path: build/screenshots
           if-no-files-found: ignore
   # Keeps one draft release up to date with the newest build. Drafts are visible only to people who can push.
@@ -53,8 +62,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: files
+          name: Motil-ipa
       - run: |
           gh release view build >/dev/null 2>&1 || gh release create build --draft --title "Latest build" --notes "Built automatically. Sign the IPA while installing it."
-          gh release upload build files/Motil-ipa/Motil.ipa --clobber
-          if [ -d files/screenshots ]; then (cd files/screenshots && zip -qr ../../screenshots.zip .); gh release upload build screenshots.zip --clobber; fi
+          gh release upload build Motil.ipa --clobber
+  pictures:
+    needs: [draft, screenshots]
+    if: always() && needs.draft.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: screenshots-*
+          merge-multiple: true
+          path: screenshots
+      - run: cd screenshots && zip -qr ../screenshots.zip . && gh release upload build ../screenshots.zip --clobber

@@ -138,7 +138,7 @@ enum Search {
 /// The sentence in the person's language. Falls back to English, so nothing is ever blank.
 func tr(_ phrase: Phrase) -> String {
     guard Language.isArabic, let entry = Arabic.table[phrase.key] else { return phrase.filled(phrase.key) }
-    return phrase.filled(entry.text(for: phrase.count))
+    return phrase.filled(entry.text(for: phrase))
 }
 
 /// For text that isn't written out at the call, such as an item from a library.
@@ -155,10 +155,14 @@ enum Arabic {
             if let text = try? box.decode(String.self) { self = .one(text) } else { self = .plural(try box.decode([String: String].self)) }
         }
 
-        func text(for count: Int?) -> String {
+        /// The number that decides is the first one in the sentence, or the blank named by "by", such as the end of a range.
+        func text(for phrase: Phrase) -> String {
             switch self {
             case .one(let text): return text
-            case .plural(let forms): return forms[count.map(Arabic.form) ?? "other"] ?? forms["other"] ?? ""
+            case .plural(let forms):
+                var count = phrase.count
+                if let by = forms["by"].flatMap(Int.init), phrase.values.indices.contains(by - 1) { count = Int(phrase.values[by - 1]) }
+                return forms[count.map(Arabic.form) ?? "other"] ?? forms["other"] ?? ""
             }
         }
     }

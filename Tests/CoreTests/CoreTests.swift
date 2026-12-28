@@ -566,3 +566,50 @@ final class BabyTests: XCTestCase {
         XCTAssertFalse(data.hasLogged(on: now, cal)) // The evening reminder still comes.
     }
 }
+
+final class ArabicTests: XCTestCase {
+    private func text(_ phrase: Phrase) -> String? { Arabic.table[phrase.key].map { phrase.filled($0.text(for: phrase)) } }
+    private func blanks(_ text: String) -> Set<String> { Set(text.matches(of: #/\{\d\}/#).map { String($0.0) }) }
+
+    func testEveryTranslationKeepsItsBlanks() {
+        XCTAssertGreaterThan(Arabic.table.count, 2100)
+        for (key, entry) in Arabic.table {
+            switch entry {
+            case .one(let text):
+                XCTAssertEqual(blanks(text), blanks(key), key)
+                XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty, key)
+            case .plural(let forms):
+                XCTAssertTrue(Set(forms.keys).isSubset(of: ["by", "zero", "one", "two", "few", "many", "other"]), key)
+                XCTAssertEqual(blanks(forms["other"] ?? ""), blanks(key), key)
+            }
+        }
+    }
+
+    /// Everything that comes from a library, which is most of the medical text.
+    func testLibrariesAreTranslated() {
+        var keys: [String] = []
+        let conditions = ConditionLibrary.all + BabyLibrary.everything + ConditionLibrary.all(minor: true)
+        for condition in conditions { keys += [condition.name, condition.summary, condition.courseNote, condition.startLabel] + condition.seeDoctor + condition.tips }
+        for medicine in MedicationLibrary.all { keys += [medicine.name] + medicine.howTo + medicine.caution }
+        for food in FoodLibrary.all { keys += [food.name] }
+        for task in CareTasks.all { keys += [task.title, task.detail] }
+        XCTAssertGreaterThan(keys.count, 600)
+        for key in keys { XCTAssertNotNil(Arabic.table[key], "not translated: \(key)") }
+    }
+
+    func testPlurals() {
+        XCTAssertEqual([0, 1, 2, 3, 10, 11, 99, 100, 102, 103].map(Arabic.form),
+                       ["zero", "one", "two", "few", "few", "many", "many", "other", "other", "few"])
+        XCTAssertEqual(text("\(2) days"), "يومان")
+        XCTAssertEqual(text("\(5) days"), "5 أيام")
+        XCTAssertEqual(text("\(14) days"), "14 يومًا")
+        XCTAssertEqual(text("\(3) to \(14) days"), "3 إلى 14 يومًا")
+        XCTAssertEqual(text("\(1) to \(2) weeks"), "أسبوع إلى أسبوعين")
+    }
+
+    func testSearchIgnoresSpellingVariants() {
+        XCTAssertTrue(Search.matches("إمساك", "امساك"))
+        XCTAssertTrue(Search.matches("قهوة", "قهوه"))
+        XCTAssertFalse(Search.matches("قهوة", "شاي"))
+    }
+}

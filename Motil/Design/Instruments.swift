@@ -105,6 +105,8 @@ struct ReadingTile<Art: View>: View {
                     .font(.app(.subheadline, .medium))
                     .foregroundStyle(wash == nil ? Theme.muted : Color.white)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if opens { ArrowDot() }
