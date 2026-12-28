@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SessionView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var scheme
     @State private var confirmCancel = false
 
     var body: some View {
@@ -11,20 +10,19 @@ struct SessionView: View {
         ZStack {
             TimelineView(.periodic(from: start, by: 1)) { timeline in
                 let elapsed = max(0, timeline.date.timeIntervalSince(start))
-                SessionFace(elapsed: elapsed, nudge: profile.nudgeMinutes, limit: profile.limitMinutes, dimmed: scheme == .dark)
+                SessionFace(elapsed: elapsed, nudge: profile.nudgeMinutes, limit: profile.limitMinutes)
             }
             VStack {
                 HStack {
-                    Button("Cancel") { confirmCancel = true }.buttonStyle(QuietButtonStyle(onAura: true))
+                    Button("Cancel") { confirmCancel = true }.buttonStyle(QuietButtonStyle(onWash: true))
                     Spacer()
                 }
                 Spacer()
                 Button("I'm done") { store.finishSession() }
-                    .buttonStyle(PrimaryButtonStyle(onAura: true))
+                    .buttonStyle(PrimaryButtonStyle(onWash: true))
             }
             .padding(24)
         }
-        .environment(\.colorScheme, .dark)
         .confirmationDialog("Cancel this session?", isPresented: $confirmCancel, titleVisibility: .visible) {
             Button("Cancel session", role: .destructive) { store.cancelSession() }
             Button("Keep going", role: .cancel) {}
@@ -38,22 +36,14 @@ private struct SessionFace: View {
     var elapsed: TimeInterval
     var nudge: Int
     var limit: Int
-    /// Darkens the wash in dark mode, for visits at night.
-    var dimmed: Bool
-
     private enum Stage { case calm, wrapUp, over }
     private var stage: Stage {
         if elapsed >= Double(limit * 60) { return .over }
         return elapsed >= Double(nudge * 60) ? .wrapUp : .calm
     }
 
-    private var aura: Aura {
-        switch stage {
-        case .calm: return .teal
-        case .wrapUp: return .ember
-        case .over: return .pink
-        }
-    }
+    /// How much of the coral glow has risen. It says "time is passing" without a single number.
+    private var heat: Double { min(1, elapsed / Double(max(1, limit) * 60)) }
 
     private var title: String {
         switch stage {
@@ -72,34 +62,86 @@ private struct SessionFace: View {
     }
 
     var body: some View {
-        VStack(spacing: 36) {
-            Ring(progress: elapsed / Double(max(1, limit) * 60), tint: Theme.lime, track: .white.opacity(0.22), lineWidth: 8) {
-                VStack(spacing: 16) {
-                    DotNumber(text: Format.clock(elapsed)).frame(height: 54)
-                    Text("of \(limit) min").font(.app(.headline))
-                }
-                .padding(24)
-            }
-            .frame(maxWidth: 280, maxHeight: 280)
+        VStack(spacing: 34) {
+            SessionDial(progress: heat, nudge: Double(nudge) / Double(max(1, limit)), time: Format.clock(elapsed), limit: limit)
+                .frame(maxWidth: 310, maxHeight: 310)
             VStack(spacing: 8) {
-                Text(title).font(.app(.title2, .medium))
-                Text(message)
-                    .font(.app(.body))
-                    .multilineTextAlignment(.center)
+                Text(title).font(.app(.title))
+                Text(message).font(.app(.body)).multilineTextAlignment(.center)
             }
             .padding(.horizontal, 32)
-            .frame(minHeight: 110, alignment: .top)
+            .frame(minHeight: 120, alignment: .top)
         }
         .foregroundStyle(.white)
-        .padding(.bottom, 60)
+        .padding(.bottom, 40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            aura.gradient
-                .overlay(Color.black.opacity(dimmed ? 0.45 : 0))
-                .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.8), value: stage)
+            GeometryReader { geo in
+                ZStack {
+                    LinearGradient(colors: [Color(hex: 0x1D3236), Color(hex: 0x2F4A4E), Color(hex: 0x46606A)], startPoint: .top, endPoint: .bottom)
+                    Ellipse()
+                        .fill(EllipticalGradient(colors: [Color(hex: 0xE2725B).opacity(0.9), Color(hex: 0xE2725B).opacity(0.35), Color(hex: 0xE2725B).opacity(0)],
+                                                 center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
+                        .frame(width: geo.size.width * (1.1 + heat * 1.3), height: geo.size.height * (0.35 + heat * 0.95))
+                        .position(x: geo.size.width / 2, y: geo.size.height * (1.02 - heat * 0.42))
+                        .opacity(0.35 + heat * 0.65)
+                    ForEach(0..<9, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 90, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.10 - Double(i) * 0.009), lineWidth: 0.8)
+                            .padding(.horizontal, CGFloat(i) * 17 - 30)
+                            .padding(.vertical, CGFloat(i) * 34)
+                    }
+                    Grain().opacity(0.5)
+                }
+            }
+            .ignoresSafeArea()
         }
         .sensoryFeedback(.warning, trigger: stage)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A full-circle version of the dial, with a dotted ring and a mark where the first nudge comes.
+private struct SessionDial: View {
+    var progress: Double
+    var nudge: Double
+    var time: String
+    var limit: Int
+
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                let r = min(size.width, size.height) / 2
+                func at(_ fraction: Double, _ radius: CGFloat) -> CGPoint {
+                    let a = fraction * 2 * Double.pi - Double.pi / 2
+                    return CGPoint(x: c.x + CGFloat(cos(a)) * radius, y: c.y + CGFloat(sin(a)) * radius)
+                }
+                func dot(_ p: CGPoint, _ radius: CGFloat, _ opacity: Double) {
+                    context.fill(Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)), with: .color(.white.opacity(opacity)))
+                }
+                for i in 0..<72 { dot(at(Double(i) / 72, r - 3), 1.2, 0.42) }
+                context.stroke(Path(ellipseIn: CGRect(x: c.x - r + 18, y: c.y - r + 18, width: (r - 18) * 2, height: (r - 18) * 2)), with: .color(.white.opacity(0.3)), lineWidth: 1.2)
+                var arc = Path()
+                arc.addArc(center: c, radius: r - 18, startAngle: Angle.degrees(-90), endAngle: Angle.degrees(-90 + 360 * max(0.002, progress)), clockwise: false)
+                context.stroke(arc, with: .color(.white), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+                var tick = Path()
+                tick.move(to: at(nudge, r - 26))
+                tick.addLine(to: at(nudge, r - 8))
+                context.stroke(tick, with: .color(Color(hex: 0xFFDAB9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                dot(at(progress, r - 18), 12, 0.22)
+                dot(at(progress, r - 18), 6.5, 1)
+            }
+            VStack(spacing: 4) {
+                Text("ON THE TOILET").font(.mono(11)).tracking(1.2)
+                Text(time).font(.numeral(76)).monospacedDigit().tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
+                Text("of \(limit) min").font(.mono(12, medium: true))
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.2), in: Capsule())
+            }
+            .padding(.horizontal, 44)
+        }
+        .aspectRatio(1, contentMode: .fit)
     }
 }

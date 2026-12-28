@@ -1,39 +1,37 @@
 import SwiftUI
 
+/// A white panel, the basic surface of the design.
 struct Card<Content: View>: View {
-    var padding: CGFloat = 18
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-    }
-}
-
-/// A card with a color wash. Use at most one or two per screen.
-struct AuraCard<Content: View>: View {
-    var aura: Aura
     var padding: CGFloat = 22
     @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
-            .foregroundStyle(aura.ink)
-            .environment(\.washInk, aura.ink)
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                aura.gradient
-                    .overlay(Color.black.opacity(scheme == .dark && aura != .amber ? 0.22 : 0))
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-            }
+            .panel()
     }
 }
 
-/// A scrolling page on the soft gray canvas, used by every main screen.
+extension View {
+    func panel(_ radius: CGFloat = Theme.corner, fill: Color = Theme.card.opacity(0.96)) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(fill, in: shape)
+            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
+            .shadow(color: Theme.ink.opacity(0.045), radius: 9, y: 5)
+    }
+
+    /// White text on one of the color washes, with a trace of shadow so small print stays readable.
+    func onWash(_ wash: Wash, radius: CGFloat = 28) -> some View {
+        foregroundStyle(Color.white)
+            .environment(\.washInk, .white)
+            .shadow(color: Theme.ink.opacity(0.28), radius: 2.5, y: 0.5)
+            .background { WashSurface(wash: wash, radius: radius) }
+            .shadow(color: Theme.ink.opacity(0.08), radius: 10, y: 6)
+    }
+}
+
+/// A scrolling page on the studio backdrop, used by every main screen.
 struct Page<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -41,13 +39,33 @@ struct Page<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gap) { content }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 32)
+                .padding(.bottom, 40)
                 .foregroundStyle(Theme.ink)
         }
         #if DEBUG
         .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "bottom") ? .bottom : .top)
         #endif
-        .background(Theme.canvas.ignoresSafeArea())
+        .scrollIndicators(.hidden)
+        .background { Backdrop() }
+    }
+}
+
+struct PageHeader: View {
+    var title: String
+    var detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.app(.largeTitle))
+                .tracking(-0.8)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail).font(.app(.footnote)).foregroundStyle(.muted)
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -58,136 +76,179 @@ struct SectionTitle: View {
             .font(.app(.title2))
             .tracking(-0.3)
             .padding(.top, 14)
+            .padding(.horizontal, 6)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// Large, light numerals with a small unit.
+/// A numeral in ink with its unit or decimals in a lighter gray.
 struct BigNumber: View {
     var value: String
     var unit: String = ""
     var size: CGFloat = 40
-
-    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(value)
-                .font(.custom(Typeface.name(.light), fixedSize: size * min(scale, 1.4)))
-                .tracking(-0.5)
-            if !unit.isEmpty {
-                Text(unit).font(.app(.subheadline)).foregroundStyle(.muted)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-struct Ring<Center: View>: View {
-    var progress: Double
-    var tint: Color
-    var track: Color = Theme.track
-    var lineWidth: CGFloat = 10
-    @ViewBuilder var center: Center
+    @Environment(\.washInk) private var washInk
 
     var body: some View {
-        ZStack {
-            Circle().stroke(track, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: min(1, max(0, progress)))
-                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                // Only the ring moves. Animating the center makes changing digits ghost.
-                .animation(.easeOut(duration: 0.5), value: progress)
-            center
-        }
-        .padding(lineWidth / 2)
+        (Text(value).font(.numeral(size))
+            + Text(unit.isEmpty ? "" : " " + unit).font(.numeral(size * 0.7, light: true)).foregroundColor(washInk?.opacity(0.9) ?? Theme.faint))
+            .tracking(-size * 0.02)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 }
 
 struct Bar: View {
     var progress: Double
-    var tint: Color
-    var track: Color = Theme.track
+    var colors: [Color] = [Theme.sky, Theme.mint]
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(track)
-                Capsule().fill(tint).frame(width: geo.size.width * min(1, max(0, progress)))
+                Capsule().fill(Theme.track)
+                Capsule()
+                    .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+                    .frame(width: progress <= 0 ? 0 : max(7, geo.size.width * min(1, progress)))
             }
         }
-        .frame(height: 6)
+        .frame(height: 7)
         .accessibilityHidden(true)
     }
 }
 
-struct Tile: View {
-    var title: String
-    var symbol: String
-    var tint: Color
+/// The bar colors of the design, in its own order.
+enum Spectrum {
+    static let sky = [Color(hex: 0x87CEEB), Color(hex: 0x0077BE)]
+    static let hot = [Color(hex: 0xE2725B), Color(hex: 0xC71585)]
+    static let sea = [Color(hex: 0x00CED1), Color(hex: 0x7FFFD4)]
+    static let deep = [Color(hex: 0x213F95), Color(hex: 0xA1E1BC)]
+    static let gray = [Color(hex: 0xA9A9A9), Color(hex: 0xE6E6FA)]
+    static let all = [sky, sea, deep, gray]
+}
+
+/// One line of the spectral card: name, bar, value. A flagged row turns coral.
+struct SpectrumRow: View {
+    var name: String
+    var progress: Double
     var value: String
-    var unit: String = ""
-    var note: String = ""
+    var colors: [Color]
+    var flagged = false
 
     var body: some View {
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol).foregroundStyle(tint)
-                    Text(title).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .font(.app(.subheadline, .medium))
-                BigNumber(value: value, unit: unit, size: 32)
-                Text(note.isEmpty ? " " : note)
-                    .font(.app(.footnote))
-                    .foregroundStyle(.muted)
-                    .lineLimit(2, reservesSpace: true)
-            }
+        HStack(spacing: 12) {
+            Text(name)
+                .font(.app(.footnote, flagged ? .semibold : .regular))
+                .foregroundStyle(flagged ? Color(hex: 0xBF4A32) : Theme.muted)
+                .frame(minWidth: 84, alignment: .leading)
+            Bar(progress: progress, colors: flagged ? Spectrum.hot : colors)
+            Text(value)
+                .font(.mono(12, medium: true))
+                .foregroundStyle(flagged ? Color(hex: 0xBF4A32) : Theme.ink)
+                .frame(minWidth: 40, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
+struct PanelTitle: View {
+    var text: String
+    var note: String = ""
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).font(.app(.headline)).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if !note.isEmpty { Text(note).font(.mono(11)).foregroundStyle(.muted) }
+        }
+    }
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     /// White with dark text, for use on a color wash.
-    var onAura = false
+    var onWash = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.app(.headline))
-            .foregroundStyle(onAura ? Theme.onLime : Theme.onAction)
+            .foregroundStyle(onWash ? Theme.ink : Color.white)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(onAura ? Color.white : Theme.action, in: Capsule())
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .background(onWash ? Color.white : Theme.ink, in: Capsule())
+            .shadow(color: Theme.ink.opacity(0.16), radius: 12, y: 8)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
 struct QuietButtonStyle: ButtonStyle {
-    var onAura = false
+    var onWash = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.app(.subheadline, .medium))
-            .foregroundStyle(onAura ? Color.white : Theme.ink)
+            .foregroundStyle(onWash ? Color.white : Theme.ink)
             .padding(.horizontal, 18)
             .frame(minHeight: 44)
-            .background(onAura ? Color.white.opacity(0.16) : Theme.raised, in: Capsule())
+            .background(onWash ? Color.white.opacity(0.22) : Theme.raised, in: Capsule())
+            .overlay(Capsule().strokeBorder(onWash ? Color.white.opacity(0.4) : Theme.hairline, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// The small round arrow in the corner of anything that opens.
+struct ArrowDot: View {
+    var size: CGFloat = 30
+    @Environment(\.washInk) private var washInk
+
+    var body: some View {
+        ArrowGlyph()
+            .stroke(washInk ?? Theme.ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+            .frame(width: 12, height: 12)
+            .frame(width: size, height: size)
+            .background(washInk == nil ? Theme.raised : Color.white.opacity(0.24), in: Circle())
+            .overlay(Circle().strokeBorder(washInk == nil ? Theme.hairline : Color.white.opacity(0.38), lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
+struct ArrowGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = rect.width / 12
+        var path = Path()
+        path.move(to: CGPoint(x: 3 * s, y: 9 * s))
+        path.addLine(to: CGPoint(x: 9 * s, y: 3 * s))
+        path.move(to: CGPoint(x: 9 * s, y: 7.6 * s))
+        path.addLine(to: CGPoint(x: 9 * s, y: 3 * s))
+        path.addLine(to: CGPoint(x: 4.4 * s, y: 3 * s))
+        return path
+    }
+}
+
+/// A white capsule with a colored dot, for a live reading.
+struct StatusPill: View {
+    var text: String
+    var dot: Color = Theme.coral
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(dot).frame(width: 7, height: 7)
+            Text(text).font(.mono(12)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.94), in: Capsule())
+        .overlay(Capsule().strokeBorder(dot.opacity(0.3), lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// A small status pill.
 struct Badge: View {
-    enum Tone { case lime, warn, bad }
+    enum Tone { case good, warn, bad }
     var text: String
     var symbol: String
     var tone: Tone
 
     private var colors: (text: Color, fill: Color) {
         switch tone {
-        case .lime: return (Theme.onLime, Theme.lime)
+        case .good: return (Theme.good, Theme.goodFill)
         case .warn: return (Theme.warn, Theme.warnFill)
         case .bad: return (Theme.bad, Theme.badFill)
         }
@@ -212,28 +273,53 @@ struct Chip: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                if selected { Image(systemName: "checkmark").font(.app(.caption, .semibold)) }
-                Text(title)
-            }
-            .font(.app(.subheadline, .medium))
-            .padding(.horizontal, 16)
-            .frame(minHeight: 42)
-            .foregroundStyle(selected ? (alarming ? Theme.bad : Theme.onLime) : Theme.ink)
-            .background(selected ? (alarming ? Theme.badFill : Theme.lime) : Theme.raised, in: Capsule())
+            Text(title)
+                .font(.app(.subheadline, selected ? .semibold : .medium))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .foregroundStyle(selected ? Color.white : Theme.ink)
+                .background(selected ? (alarming ? Theme.bad : Theme.ink) : Theme.raised, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: selected ? 0 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
+/// A row of capsules where one is chosen, in place of the system segmented control.
+struct PillPicker<Value: Hashable>: View {
+    var options: [(value: Value, title: String)]
+    @Binding var selection: Value
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(options, id: \.value) { option in
+                let on = option.value == selection
+                Button { withAnimation(.easeOut(duration: 0.2)) { selection = option.value } } label: {
+                    Text(option.title)
+                        .font(.app(.footnote, on ? .semibold : .medium))
+                        .foregroundStyle(on ? Color.white : Theme.muted)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 38)
+                        .background(on ? Theme.ink : Theme.raised, in: Capsule())
+                        .padding(.vertical, 3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
 extension View {
-    /// Puts system lists and forms on the same canvas, in the same type.
+    /// Puts system lists and forms on the same backdrop, in the same type.
     func appForm() -> some View {
         scrollContentBackground(.hidden)
-            .background(Theme.canvas.ignoresSafeArea())
+            .background { Backdrop() }
             .font(.app(.body))
-            .tint(Theme.accent)
+            .tint(Theme.ink)
     }
 }
 
@@ -324,7 +410,7 @@ struct SourceLinks: View {
                             Spacer()
                             Image(systemName: "arrow.up.right").font(.app(.caption)).foregroundStyle(.muted)
                         }
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Theme.ink)
                     }
                 }
             }

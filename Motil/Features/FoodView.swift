@@ -5,64 +5,56 @@ struct FoodView: View {
     @State private var adding = false
 
     var body: some View {
-        NavigationStack {
-            Page {
-                fiberCard
-                waterCard
-                ForecastCard(forecast: store.forecast())
-                meals
+        let profile = store.data.profile
+        let fiber = store.fiberToday
+        Page {
+            HStack(alignment: .bottom) {
+                PageHeader(title: "Food", detail: "What goes in shapes what comes out")
+                Spacer(minLength: 8)
+                RoundButton(symbol: "plus", label: "Add food") { adding = true }
             }
-            .navigationTitle("Food")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add food")
-                }
-            }
-            .sheet(isPresented: $adding) { AddFoodView() }
+            DialCard(caption: "Fiber today", note: "\(Int((fiber / profile.fiberGoal * 100).rounded()))%", progress: fiber / profile.fiberGoal,
+                     value: Format.number(fiber), unit: "g", low: "0 g", high: "\(Int(profile.fiberGoal)) g",
+                     footer: fiber >= profile.fiberGoal ? "Goal reached. Nice work." : "About \(Format.number(profile.fiberGoal - fiber)) g to go\(fromHealth(.fiber))")
+            waterCard
+            NavigationLink { ForecastView(forecast: store.forecast()) } label: { ForecastCard(forecast: store.forecast()) }.buttonStyle(.plain)
+            meals
         }
+        .sheet(isPresented: $adding) { AddFoodView() }
     }
 
-    private var fiberCard: some View {
-        let fiber = store.data.fiber(on: Date())
-        let goal = store.data.profile.fiberGoal
-        return AuraCard(aura: .green) {
-            HStack(spacing: 20) {
-                Ring(progress: fiber / goal, tint: Theme.lime, track: .white.opacity(0.28)) {
-                    Image(systemName: "leaf").font(.app(.title2))
-                }
-                .frame(width: 96, height: 96)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Fiber today").font(.app(.headline))
-                    BigNumber(value: Format.number(fiber), unit: "of \(Int(goal)) g")
-                    Text(fiber >= goal ? "Goal reached. Nice work." : "About \(Format.number(goal - fiber)) g to go")
-                        .font(.app(.subheadline)).foregroundStyle(.muted)
-                }
-            }
-        }
+    private func fromHealth(_ metric: HealthMetric) -> String {
+        let value = store.healthToday(metric)
+        return value > 0 ? " · \(Format.number(value)) \(metric.unit) from Apple Health" : ""
     }
 
     private var waterCard: some View {
-        let water = store.data.waterTotal(on: Date())
+        let water = store.waterToday
         let goal = store.data.profile.waterGoal
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label { Text("Water") } icon: { Image(systemName: "drop").foregroundStyle(Theme.blue) }.font(.app(.headline))
-                    Spacer()
-                    Text("\(Format.number(water / 1000)) of \(Format.number(goal / 1000)) L").font(.app(.subheadline)).foregroundStyle(.muted)
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Water today").font(.app(.headline))
+                    BigNumber(value: Format.number(water / 1000), unit: "L", size: 44)
+                    Text("of \(Format.number(goal / 1000)) L goal\(fromHealth(.water))").font(.app(.footnote, .medium)).foregroundStyle(.muted)
                 }
-                Bar(progress: water / goal, tint: Theme.blue)
-                HStack(spacing: 10) {
-                    Button("+ 250 ml") { store.addWater(250) }.buttonStyle(QuietButtonStyle())
-                    Button("+ 500 ml") { store.addWater(500) }.buttonStyle(QuietButtonStyle())
-                    Spacer()
-                    if water > 0 {
-                        Button { store.undoWater() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
-                            .accessibilityLabel("Undo last water")
-                    }
+                Spacer()
+                Contours(progress: water / goal).frame(width: 150, height: 62).padding(.top, 6)
+            }
+            HStack(spacing: 10) {
+                Button("+ 250 ml") { store.addWater(250) }.buttonStyle(QuietButtonStyle(onWash: true))
+                Button("+ 500 ml") { store.addWater(500) }.buttonStyle(QuietButtonStyle(onWash: true))
+                Spacer(minLength: 0)
+                if store.data.waterTotal(on: Date()) > 0 {
+                    Button { store.undoWater() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Undo last water")
                 }
             }
         }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onWash(.aqua, radius: Theme.corner)
+        .sensoryFeedback(.success, trigger: store.data.water.count)
     }
 
     @ViewBuilder private var meals: some View {
@@ -70,7 +62,7 @@ struct FoodView: View {
         if entries.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("What did you eat?").font(.app(.headline))
+                    PanelTitle(text: "What did you eat?")
                     Text("Meals from the last three days shape your forecast.").font(.app(.subheadline)).foregroundStyle(.muted)
                     Button("Add food") { adding = true }.buttonStyle(QuietButtonStyle())
                 }
@@ -110,14 +102,69 @@ private struct FoodRow: View {
                     .font(.app(.footnote)).foregroundStyle(.muted)
             }
             Spacer()
-            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.app(.subheadline)).foregroundStyle(.muted).monospacedDigit()
+            Text("\(Format.number((food?.fiber ?? 0) * entry.servings)) g").font(.mono(12, medium: true)).foregroundStyle(.muted)
             Menu {
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             } label: {
-                Image(systemName: "ellipsis").foregroundStyle(.muted).frame(width: 36, height: 36)
+                Image(systemName: "ellipsis").foregroundStyle(.muted).frame(width: 44, height: 44)
             }
             .accessibilityLabel("Options for \(food?.name ?? "food")")
         }
+    }
+}
+
+/// A round dark button for the main action of a page.
+struct RoundButton: View {
+    var symbol: String
+    var label: String
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) { RoundSymbol(symbol: symbol) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+    }
+}
+
+struct RoundSymbol: View {
+    var symbol: String
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: 48, height: 48)
+            .background(Theme.ink, in: Circle())
+            .shadow(color: Theme.ink.opacity(0.2), radius: 9, y: 6)
+    }
+}
+
+struct ForecastCard: View {
+    var forecast: StoolForecast
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Your next stool").font(.app(.headline))
+                    Spacer()
+                    ArrowDot()
+                }
+                HStack(spacing: 16) {
+                    StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown).frame(width: 128, height: 76)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(forecast.headline).font(.app(.title3))
+                        Text("Around type \(forecast.form.rawValue)").font(.app(.subheadline)).foregroundStyle(.muted)
+                        Text("\(forecast.confidence.rawValue) confidence").font(.app(.subheadline)).foregroundStyle(.muted)
+                    }
+                }
+                if !forecast.residues.isEmpty {
+                    Text("You may notice " + forecast.residues.prefix(3).map { $0.residue.title.lowercased() }.formatted(.list(type: .and)))
+                        .font(.app(.subheadline))
+                }
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -177,7 +224,7 @@ struct AddFoodView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(food.name).foregroundStyle(Color.primary)
+                    Text(food.name).foregroundStyle(Theme.ink)
                     Text("\(food.serving) · \(Format.number(food.fiber)) g fiber").font(.app(.footnote)).foregroundStyle(.muted)
                 }
                 Spacer()

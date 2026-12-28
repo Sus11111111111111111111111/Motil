@@ -7,36 +7,32 @@ permissions:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
-  test:
+  # One Mac does everything, because free Macs can be hard to get.
+  build:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-  ipa:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
       - run: ./scripts/build-ipa.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Motil-ipa
           path: build/Motil.ipa
           if-no-files-found: error
-  screenshots:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
+      # Slow or missing screenshots never hold back a good IPA.
       - run: ./scripts/screenshots.sh
+        continue-on-error: true
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screenshots
           path: build/screenshots
+          if-no-files-found: ignore
   # Keeps one draft release up to date with the newest build. Drafts are visible only to people who can push.
   draft:
-    needs: [test, ipa]
+    needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -48,25 +44,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Motil-ipa
+          path: files
       - run: |
           gh release view build >/dev/null 2>&1 || gh release create build --draft --title "Latest build" --notes "Built automatically. Sign the IPA while installing it."
-          gh release upload build Motil.ipa --clobber
-  # Separate, so slow or missing screenshots never hold back a good IPA.
-  draft-screenshots:
-    needs: [draft, screenshots]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: screenshots
-          path: shots
-      - run: |
-          (cd shots && zip -qr ../screenshots.zip .)
-          gh release upload build screenshots.zip --clobber
+          gh release upload build files/Motil-ipa/Motil.ipa --clobber
+          if [ -d files/screenshots ]; then (cd files/screenshots && zip -qr ../../screenshots.zip .); gh release upload build screenshots.zip --clobber; fi

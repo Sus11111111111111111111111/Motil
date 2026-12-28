@@ -28,9 +28,9 @@ private struct HistoryRow: View {
     var body: some View {
         HStack(spacing: 14) {
             if log.passed {
-                StoolArt(form: log.form, color: log.color).frame(width: 60, height: 40)
+                StoolArt(form: log.form, color: log.color).frame(width: 72, height: 44)
             } else {
-                Image(systemName: "minus.circle").foregroundStyle(.muted).frame(width: 60, height: 40)
+                Image(systemName: "minus.circle").foregroundStyle(.muted).frame(width: 72, height: 44)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(log.passed ? "Type \(log.form.rawValue) · \(log.form.title)" : "Nothing came").font(.app(.subheadline, .medium))
@@ -61,7 +61,7 @@ struct LogDetailView: View {
                     Card {
                         VStack(spacing: 12) {
                             StoolArt(form: log.form, color: log.color).frame(height: 120)
-                            Text(log.form.title).font(.app(.title3, .medium))
+                            Text(log.form.title).font(.app(.title3))
                             Text(log.color.meaning).font(.app(.subheadline)).foregroundStyle(.muted).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)

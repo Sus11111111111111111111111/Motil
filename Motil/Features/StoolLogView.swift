@@ -35,7 +35,7 @@ struct StoolLogView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(Theme.canvas, ignoresSafeAreaEdges: .bottom)
+                    .background { BottomFade() }
             }
             .confirmationDialog("Discard this log?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { store.cancelSession() }
@@ -55,42 +55,52 @@ struct StoolLogView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Did anything come out?").font(.app(.headline))
-                Picker("Did anything come out?", selection: $log.passed) {
-                    Text("Yes").tag(true)
-                    Text("Nothing").tag(false)
-                }
-                .pickerStyle(.segmented)
+                PillPicker(options: [(true, "Yes"), (false, "Nothing came")], selection: $log.passed)
             }
         }
     }
 
-    private var formValue: Binding<Double> {
-        Binding(get: { Double(log.form.rawValue) }, set: { log.form = .nearest(to: $0) })
-    }
-
     private var formCard: some View {
-        Card {
-            VStack(spacing: 14) {
+        Card(padding: 18) {
+            VStack(spacing: 16) {
+                PanelTitle(text: "What was it like?", note: "type \(log.form.rawValue)")
                 StoolArt(form: log.form, color: log.color)
-                    .frame(height: 140)
+                    .frame(height: 150)
+                    .id(log.form)
+                    .transition(.opacity)
                     .animation(.easeInOut(duration: 0.2), value: log.form)
                 VStack(spacing: 4) {
-                    Text(log.form.title).font(.app(.title2, .medium))
+                    Text(log.form.title).font(.app(.title2))
                     Text(log.form.detail).font(.app(.subheadline)).foregroundStyle(.muted).multilineTextAlignment(.center)
-                    Text("Bristol type \(log.form.rawValue)").font(.app(.caption)).foregroundStyle(.muted)
                 }
-                Slider(value: formValue, in: 1...7, step: 1) { Text("Stool form") }
-                    .tint(Theme.accent)
-                    .accessibilityValue("Type \(log.form.rawValue), \(log.form.title)")
+                HStack(spacing: 4) {
+                    ForEach(StoolForm.allCases) { form in
+                        let on = form == log.form
+                        Button { log.form = form } label: {
+                            VStack(spacing: 5) {
+                                Image("Stool\(form.rawValue)").resizable().scaledToFit()
+                                    .colorMultiply(on ? log.color.clay : Color(hex: 0xC9CEDA))
+                                    .frame(height: 24)
+                                Text("\(form.rawValue)").font(.mono(12, medium: true))
+                            }
+                            .foregroundStyle(on ? Color.white : Theme.muted)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                            .background(on ? Theme.ink : Theme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Type \(form.rawValue), \(form.title)")
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
                 HStack {
                     Text("Solid")
                     Spacer()
                     Text("Liquid")
                 }
-                .font(.app(.footnote))
+                .font(.mono(11))
                 .foregroundStyle(.muted)
             }
-            .frame(maxWidth: .infinity)
             .sensoryFeedback(.selection, trigger: log.form)
         }
     }
@@ -99,9 +109,7 @@ struct StoolLogView: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Color").font(.app(.headline))
-                    Spacer()
-                    Text(log.color.title).foregroundStyle(.muted)
+                    PanelTitle(text: "Color", note: log.color.title.lowercased())
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 14) {
                     ForEach(StoolColor.allCases) { color in
@@ -216,6 +224,19 @@ struct StoolLogView: View {
     }
 }
 
+/// Lets content fade away behind a floating button.
+struct BottomFade: View {
+    var body: some View {
+        LinearGradient(stops: [
+            Gradient.Stop(color: Theme.canvas.opacity(0), location: 0),
+            Gradient.Stop(color: Theme.canvas.opacity(0.95), location: 0.4),
+            Gradient.Stop(color: Theme.canvas, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea(edges: .bottom)
+        .accessibilityHidden(true)
+    }
+}
+
 struct ScaleSlider: View {
     var title: String
     @Binding var value: Int
@@ -227,7 +248,7 @@ struct ScaleSlider: View {
             HStack {
                 Text(title).font(.app(.headline))
                 Spacer()
-                Text("\(value)").font(.app(.title3, .medium)).monospacedDigit()
+                BigNumber(value: "\(value)", unit: "/10", size: 24)
             }
             Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: 0...10, step: 1) { Text(title) }
                 .tint(Theme.accent)
@@ -237,7 +258,7 @@ struct ScaleSlider: View {
                 Spacer()
                 Text(high)
             }
-            .font(.app(.footnote))
+            .font(.mono(11))
             .foregroundStyle(.muted)
         }
     }

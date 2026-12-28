@@ -2,35 +2,30 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppStore.self) private var store
-    @State private var showSettings = false
+    @State private var addingFood = false
     var openCare: () -> Void
-    var openFood: () -> Void
 
     var body: some View {
-        NavigationStack {
-            Page {
-                ForEach(store.alerts) { alert in
-                    AlertCard(alert: alert) { store.dismiss(alert) }
-                }
-                startCard
-                ForecastCard(forecast: store.forecast())
-                tiles
-                if !store.data.activeConditions.isEmpty || !store.data.activeMedications.isEmpty {
-                    CareSummaryCard(open: openCare)
-                }
-                ScoreCard(score: GutScore.compute(store.data))
-                TipCard(tip: Tips.today(store.data))
+        let score = GutScore.compute(store.data)
+        Page {
+            PageHeader(title: greeting, detail: status)
+            ForEach(store.alerts) { alert in
+                AlertCard(alert: alert) { store.dismiss(alert) }
             }
-            .navigationTitle(greeting)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { StreakBadge(streak: store.streak) }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "person.crop.circle") }
-                        .accessibilityLabel("Settings")
-                }
+            NavigationLink { ForecastView(forecast: store.forecast()) } label: { GutHero(forecast: store.forecast()) }
+                .buttonStyle(.plain)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { orbs; visitTile.frame(minWidth: 140) }
+                VStack(spacing: Theme.gap) { orbs; visitTile }
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            HStack(alignment: .top, spacing: 12) { intakeTiles }
+            streakRow
+            PlanCard(open: openCare)
+            recovery
+            week(score)
+            TipCard(tip: Tips.today(store.data))
         }
+        .sheet(isPresented: $addingFood) { AddFoodView() }
     }
 
     private var greeting: String {
@@ -40,133 +35,88 @@ struct TodayView: View {
         return name.isEmpty ? base : "\(base), \(name)"
     }
 
-    private var startCard: some View {
-        AuraCard(aura: .teal) {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Heading to the bathroom?").font(.app(.title2, .medium))
-                    Text("Start the timer and put your phone down. We'll nudge you at \(store.data.profile.nudgeMinutes) minutes.")
-                        .font(.app(.subheadline)).foregroundStyle(.muted)
-                }
-                Button { store.startSession() } label: { Label("Start timer", systemImage: "play.fill") }
-                    .buttonStyle(PrimaryButtonStyle(onAura: true))
-                HStack(spacing: 10) {
-                    Button("Log without timer") { store.newManualLog() }.buttonStyle(QuietButtonStyle(onAura: true))
-                    if !store.streak.loggedToday {
-                        Button("Nothing today") { store.checkIn() }.buttonStyle(QuietButtonStyle(onAura: true))
-                    }
-                }
-            }
-        }
+    private var status: String {
+        let day = Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        guard let last = store.data.movements.last else { return "\(day) · Nothing logged yet" }
+        return "\(day) · Last movement \(Format.ago(last.date)), type \(last.form.rawValue)"
     }
 
-    private var tiles: some View {
-        let data = store.data
-        let fiber = data.fiber(on: Date())
-        let water = data.waterTotal(on: Date())
-        let week = Insights.inRange(data, days: 7).compactMap(\.minutes)
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.gap), GridItem(.flexible())], spacing: Theme.gap) {
-            NavigationLink { HistoryView() } label: { lastTile(data.movements.last) }
-            Tile(title: "Toilet time", symbol: "timer", tint: Theme.blue,
-                 value: week.mean.map { Format.number($0) } ?? "–", unit: week.isEmpty ? "" : "min",
-                 note: week.isEmpty ? "No timed visits this week" : "Average this week")
-            Button(action: openFood) {
-                Tile(title: "Fiber", symbol: "leaf", tint: Theme.good, value: Format.number(fiber), unit: "g",
-                     note: "Goal \(Int(data.profile.fiberGoal)) g")
-            }
-            Button(action: openFood) {
-                Tile(title: "Water", symbol: "drop", tint: Theme.blue, value: Format.number(water / 1000), unit: "L",
-                     note: "Goal \(Format.number(data.profile.waterGoal / 1000)) L")
-            }
+    /// The design's four circles. The dark one is the main action of the whole app.
+    private var orbs: some View {
+        ZStack(alignment: .topLeading) {
+            Button { store.startSession() } label: { Orb(title: "Start", detail: "timer", symbol: "play.fill", dark: true, size: 84) }
+                .offset(x: 51, y: 0)
+            Button { store.newManualLog() } label: { Orb(title: "Log", detail: "by hand", symbol: "square.and.pencil") }
+                .offset(x: 0, y: 63)
+            Button { store.addWater(250) } label: { Orb(title: "Water", detail: "+250 ml", symbol: "drop") }
+                .offset(x: 108, y: 63)
+            Button { addingFood = true } label: { Orb(title: "Food", detail: "add", symbol: "fork.knife") }
+                .offset(x: 54, y: 118)
+        }
+        .buttonStyle(.plain)
+        .frame(width: 186, height: 196, alignment: .topLeading)
+        .sensoryFeedback(.success, trigger: store.data.water.count)
+    }
+
+    private var visitTile: some View {
+        let minutes = Insights.inRange(store.data, days: 7).compactMap(\.minutes)
+        let limit = Double(store.data.profile.limitMinutes)
+        return NavigationLink { HistoryView() } label: {
+            ReadingTile(title: "Toilet time", wash: .rose, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
+                        caption: minutes.isEmpty ? "No timed visits yet" : ((minutes.max() ?? 0) > limit ? "Average. Longest \(Int((minutes.max() ?? 0).rounded())) min" : "Average, all under \(Int(limit)) min"),
+                        opens: true) { SpikeTrace(values: Array(minutes.suffix(5))) }
         }
         .buttonStyle(.plain)
     }
 
-    private func lastTile(_ last: StoolLog?) -> some View {
-        Tile(title: "Last movement", symbol: "clock", tint: Theme.violet,
-             value: last.map { "Type \($0.form.rawValue)" } ?? "–",
-             note: last.map { Format.ago($0.date) } ?? "Nothing logged yet")
+    @ViewBuilder private var intakeTiles: some View {
+        let profile = store.data.profile
+        let fiber = store.fiberToday, water = store.waterToday
+        ReadingTile(title: "Fiber today", wash: .periwinkle, value: Format.number(fiber), unit: "g",
+                    caption: fiber >= profile.fiberGoal ? "Goal reached" : "of \(Int(profile.fiberGoal)) g goal") { Coils(progress: fiber / profile.fiberGoal) }
+        ReadingTile(title: "Water today", wash: .aqua, value: Format.number(water / 1000), unit: "L",
+                    caption: water >= profile.waterGoal ? "Goal reached" : "of \(Format.number(profile.waterGoal / 1000)) L goal") { Contours(progress: water / profile.waterGoal) }
     }
-}
 
-private struct StreakBadge: View {
-    var streak: Streak
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: streak.loggedToday ? "flame.fill" : "flame")
-                .foregroundStyle(streak.current > 0 ? Theme.warn : Color.secondary)
-            Text("\(streak.current)").font(.app(.subheadline, .semibold))
-        }
-        .padding(.horizontal, 4)
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(streak.current)-day streak. \(streak.loggedToday ? "Logged today." : "Not logged yet today.")")
-    }
-}
-
-struct ForecastCard: View {
-    var forecast: StoolForecast
-
-    var body: some View {
-        NavigationLink { ForecastView(forecast: forecast) } label: {
-            Card {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Your next stool").font(.app(.headline))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
-                    }
-                    HStack(spacing: 16) {
-                        StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown)
-                            .frame(width: 110, height: 76)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(forecast.headline).font(.app(.title3, .medium))
-                            Group {
-                                Text("Around type \(forecast.form.rawValue)")
-                                Text("\(forecast.confidence.rawValue) confidence")
-                            }
-                            .font(.app(.subheadline)).foregroundStyle(.muted)
-                        }
-                    }
-                    if !forecast.residues.isEmpty {
-                        Text("You may notice " + forecast.residues.prefix(3).map { $0.residue.title.lowercased() }.formatted(.list(type: .and)))
-                            .font(.app(.subheadline))
-                    }
-                }
-                .multilineTextAlignment(.leading)
+    private var streakRow: some View {
+        let streak = store.streak
+        return HStack {
+            StatusPill(text: streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak", dot: streak.loggedToday ? Color(hex: 0x22B07D) : Theme.coral)
+                .accessibilityLabel("\(streak.current)-day streak. \(streak.loggedToday ? "Logged today." : "Not logged yet today.")")
+            Spacer(minLength: 8)
+            if !streak.loggedToday {
+                Button("Nothing today") { store.checkIn() }.buttonStyle(QuietButtonStyle())
             }
         }
-        .buttonStyle(.plain)
     }
-}
 
-private struct ScoreCard: View {
-    var score: GutScore?
+    @ViewBuilder private var recovery: some View {
+        if let condition = store.data.activeConditions.first {
+            NavigationLink { ConditionView(conditionID: condition.id) } label: {
+                RecoveryStrip(condition: condition, link: "Details")
+            }
+            .buttonStyle(.plain)
+        }
+    }
 
-    var body: some View {
+    @ViewBuilder private func week(_ score: GutScore?) -> some View {
         if let score {
-            AuraCard(aura: .green) {
-                VStack(spacing: 20) {
-                    Text("Your week").font(.app(.headline))
-                    DotNumber(text: "\(score.total)").frame(height: 72)
-                    Text(score.label).font(.app(.headline))
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())], spacing: 16) {
-                        ForEach(score.parts) { part in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(part.name).font(.app(.footnote, .medium))
-                                Bar(progress: part.value, tint: Theme.lime, track: .white.opacity(0.28))
-                            }
-                        }
+            DialCard(caption: "Your week", note: "7 days", progress: Double(score.total) / 100, value: "\(score.total)", unit: "/100",
+                     low: "0", high: "100", footer: score.label)
+            Card {
+                VStack(alignment: .leading, spacing: 16) {
+                    PanelTitle(text: "What makes it up", note: "of 100%")
+                    let weakest = score.parts.min { $0.value < $1.value }
+                    ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, part in
+                        SpectrumRow(name: part.name, progress: part.value, value: "\(Int((part.value * 100).rounded()))%",
+                                    colors: Spectrum.all[index % Spectrum.all.count], flagged: part.id == weakest?.id && part.value < 0.7)
                     }
                 }
-                .frame(maxWidth: .infinity)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Weekly gut summary \(score.total) of 100. \(score.label).")
         } else {
             Card {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Weekly summary").font(.app(.headline))
+                VStack(alignment: .leading, spacing: 6) {
+                    PanelTitle(text: "Your week")
                     Text("Log \(GutScore.minimumLogs) movements in a week to see your form, time, ease and rhythm in one score.")
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                 }
@@ -175,53 +125,179 @@ private struct ScoreCard: View {
     }
 }
 
+/// The centerpiece: the digestive system, with the next stool read out over it.
+struct GutHero: View {
+    var forecast: StoolForecast
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Image("Gut")
+                .resizable()
+                .scaledToFit()
+                .overlay {
+                    GeometryReader { geo in
+                        let w = geo.size.width, h = geo.size.height
+                        FocusRings().frame(width: 96, height: 96).position(x: w * 0.585, y: h * 0.70)
+                        pin("Next up", tint: Theme.coral).position(x: w * 0.80, y: h * 0.655)
+                        marker(tint: Theme.sky).position(x: w * 0.275, y: h * 0.42)
+                        pin("\(Int(forecast.transitHours.rounded())) h journey", tint: Theme.sky).position(x: w * 0.18, y: h * 0.365)
+                        marker(tint: Theme.ink).position(x: w * 0.615, y: h * 0.165)
+                        pin("Stomach", tint: Theme.ink).position(x: w * 0.79, y: h * 0.135)
+                    }
+                }
+                .padding(.bottom, 74)
+            readout
+        }
+        .padding(.horizontal, -16)
+        .padding(.top, -14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your next stool: around type \(forecast.form.rawValue). \(forecast.headline). \(forecast.confidence.rawValue) confidence.")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var readout: some View {
+        VStack(spacing: 8) {
+            MonoLabel(text: "Your next stool", color: Theme.ink.opacity(0.7))
+            BigNumber(value: "\(forecast.form.rawValue)", unit: forecast.form.title.lowercased(), size: 60)
+            StatusPill(text: "\(forecast.headline) · \(forecast.confidence.rawValue.lowercased()) confidence")
+        }
+        .padding(.horizontal, 24)
+        .background {
+            // A pocket of light, so the numerals stay readable over the picture.
+            Ellipse()
+                .fill(EllipticalGradient(colors: [Theme.canvas.opacity(0.96), Theme.canvas.opacity(0.75), Theme.canvas.opacity(0)],
+                                         center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
+                .padding(.horizontal, -50)
+                .padding(.vertical, -46)
+        }
+    }
+
+    private func pin(_ text: String, tint: Color) -> some View {
+        Text(text.uppercased())
+            .font(.mono(10.5, medium: true))
+            .fixedSize()
+            .foregroundStyle(tint == Theme.coral ? Color(hex: 0xBF4A32) : (tint == Theme.sky ? Theme.blue : Theme.ink))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.white.opacity(0.95), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.22), lineWidth: 1))
+            .shadow(color: Theme.ink.opacity(0.08), radius: 6, y: 3)
+    }
+
+    private func marker(tint: Color) -> some View {
+        Circle().fill(Color.white).frame(width: 13, height: 13)
+            .overlay(Circle().fill(tint).frame(width: 5, height: 5))
+            .shadow(color: Theme.ink.opacity(0.25), radius: 3, y: 1)
+    }
+}
+
+/// Dotted rings around the glowing spot.
+private struct FocusRings: View {
+    var body: some View {
+        Canvas { context, size in
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            for i in 0..<4 {
+                let r = 16 + CGFloat(i) * 8
+                let ring = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+                context.stroke(ring, with: .color(.white.opacity(0.85 - Double(i) * 0.18)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [0.1, 4.6]))
+            }
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 7.5, y: c.y - 7.5, width: 15, height: 15)), with: .color(.white))
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(Theme.coral))
+            context.fill(Path(ellipseIn: CGRect(x: c.x - 1.8, y: c.y - 1.8, width: 3.6, height: 3.6)), with: .color(.white))
+        }
+    }
+}
+
+/// Encouragement plus the next steps of today's plan, ready to tick.
+struct PlanCard: View {
+    @Environment(AppStore.self) private var store
+    var open: () -> Void
+
+    var body: some View {
+        let steps = store.plan.steps
+        let left = steps.filter { !store.isTicked($0) }
+        let cheer = Cheer.today(store.data)
+        Card {
+            VStack(alignment: .leading, spacing: 16) {
+                PanelTitle(text: "Your plan today", note: "\(steps.count - left.count) of \(steps.count)")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(cheer.title).font(.app(.title3))
+                    Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
+                }
+                WeekDots(days: Cheer.activeDays(store.data))
+                ForEach(left.prefix(2)) { step in
+                    Button { store.toggleTask(step) } label: { TaskRow(task: step, done: false) }.buttonStyle(.plain)
+                }
+                Button(left.isEmpty ? "All done. See the plan" : "See the whole plan", action: open).buttonStyle(QuietButtonStyle())
+            }
+        }
+        .sensoryFeedback(.success, trigger: left.count)
+    }
+}
+
+/// The last seven days, filled where at least one step was done.
+struct WeekDots: View {
+    var days: [Bool]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(days.enumerated()), id: \.offset) { index, done in
+                let date = Day.adding(index - (days.count - 1), to: Date())
+                VStack(spacing: 6) {
+                    ZStack {
+                        Circle().fill(done ? AnyShapeStyle(LinearGradient(colors: Spectrum.deep, startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Theme.track))
+                        if done { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white) }
+                    }
+                    .frame(width: 28, height: 28)
+                    Text(date.formatted(.dateTime.weekday(.narrow))).font(.mono(11)).foregroundStyle(.muted)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Plan steps done on \(days.filter { $0 }.count) of the last 7 days")
+    }
+}
+
 struct TipCard: View {
     var tip: Tip
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Tip", systemImage: "lightbulb").font(.app(.subheadline, .medium)).foregroundStyle(Theme.violet)
+                MonoLabel(text: "Tip")
                 Text(tip.title).font(.app(.headline))
                 Text(tip.body).font(.app(.subheadline)).foregroundStyle(.muted)
                 if let source = tip.source.flatMap({ Sources.byID[$0] }), let url = URL(string: source.url) {
-                    Link(source.publisher, destination: url).font(.app(.footnote, .medium)).foregroundStyle(Theme.accent).frame(minHeight: 32)
+                    Link(source.publisher, destination: url).font(.app(.footnote, .medium)).foregroundStyle(Theme.blue).frame(minHeight: 32)
                 }
             }
         }
     }
 }
 
-private struct CareSummaryCard: View {
+/// The dark strip for a condition: pain and effort over the last visits, with the hardest one under the lens.
+struct RecoveryStrip: View {
     @Environment(AppStore.self) private var store
-    var open: () -> Void
+    var condition: UserCondition
+    var link = ""
 
     var body: some View {
-        let tasks = store.planTasks
-        let done = tasks.filter { store.isTicked($0) }.count
-        Button(action: open) {
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Your care plan").font(.app(.headline))
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
-                    }
-                    if let condition = store.data.activeConditions.first {
-                        let status = RecoveryEngine.status(condition, data: store.data)
-                        Text(status.headline).font(.app(.title3, .medium))
-                        Text(status.message).font(.app(.subheadline)).foregroundStyle(.muted)
-                    }
-                    if !tasks.isEmpty {
-                        Bar(progress: Double(done) / Double(tasks.count), tint: Theme.accent)
-                        Text("\(done) of \(tasks.count) daily steps done").font(.app(.footnote)).foregroundStyle(.muted)
-                    } else if store.data.activeConditions.isEmpty {
-                        Text("Medicines").font(.app(.title3, .medium))
-                    }
-                }
-                .multilineTextAlignment(.leading)
-            }
+        let status = RecoveryEngine.status(condition, data: store.data)
+        let logs = Array(store.data.stools.filter { $0.date <= Date() }.sorted { $0.date < $1.date }.suffix(14))
+        let hardest = logs.indices.max { load(logs[$0]) < load(logs[$1]) }
+        StripCard(title: condition.displayName, tag: "Day \(Day.between(condition.startDate, Date()) + 1)", footer: footer(status), link: link) {
+            TraceStrip(topName: "Pain", bottomName: "Effort", top: logs.map { Double($0.pain) / 10 }, bottom: logs.map { Double($0.effort) / 10 },
+                       focus: hardest.flatMap { load(logs[$0]) > 0 ? $0 : nil })
         }
-        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(condition.displayName), day \(Day.between(condition.startDate, Date()) + 1). \(footer(status)). Last 7 days: \(status.trend.rawValue).")
+    }
+
+    private func load(_ log: StoolLog) -> Int { log.pain + log.effort }
+
+    private func footer(_ status: RecoveryStatus) -> String {
+        if let stage = RecoveryEngine.stageTitle(condition, status: status) { return "\(status.headline) · \(stage)" }
+        return status.headline
     }
 }
 

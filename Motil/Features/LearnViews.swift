@@ -41,6 +41,7 @@ struct WarningGuideView: View {
                 "Black, tarry stool, or red stool you can't explain with food",
                 "Pale or clay-colored stool, especially with yellow skin or eyes or dark urine",
                 "Diarrhea for more than 2 days, or with a fever of 102 °F (39 °C) or higher",
+                "Under 18: diarrhea for more than 1 day, or any blood in the stool",
                 "Signs of dehydration: great thirst, dark urine, dizziness",
                 "Severe anal pain, or a painful swelling with fever",
             ])
@@ -48,10 +49,11 @@ struct WarningGuideView: View {
                 "Blood on the paper that is new or keeps coming back",
                 "Hemorrhoids that aren't better after 1 week of home care",
                 "A change in bowel habit that lasts for weeks",
+                "A child who has been constipated for more than 2 weeks. Ask before giving a laxative",
                 "Weight loss without trying",
                 "Bowel cancer in your close family, or no screening yet once you're 45",
             ])
-            Card { SourceLinks(ids: ["diarrhea", "color", "hem", "constipation"]) }
+            Card { SourceLinks(ids: ["diarrhea", "color", "hem", "constipation", "constipationkids"]) }
         }
         .navigationTitle("When to see a doctor")
         .navigationBarTitleDisplayMode(.inline)

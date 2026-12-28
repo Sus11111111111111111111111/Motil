@@ -10,7 +10,7 @@ An iPhone app can only be compiled with Apple's Xcode, so pick one:
 - **A Mac:** run `./scripts/build-ipa.sh`. The file lands in `build/Motil.ipa`. Needs Xcode 26 or later.
 - **Straight to your phone:** open `Motil.xcodeproj`, choose your team under *Signing & Capabilities*, change the bundle identifier to your own, connect your iPhone and press Run.
 
-The IPA isn't signed for a device. A signing tool such as Sideloadly or AltStore can sign it with your Apple Account as it installs. Apps signed with a free account stop opening after 7 days and need re-signing. If the HealthKit permission is lost in signing, everything except heart rate still works.
+The IPA isn't signed for a device. Sign it with your own certificate, or let a tool such as Sideloadly or AltStore sign it as it installs. Apple Health only works when the provisioning profile includes HealthKit and the signing tool keeps the app's entitlements. Without it, everything else still works.
 
 ## Layout
 

@@ -53,6 +53,9 @@ enum AlertEngine {
             if log.bleeding == .inBowl || log.bleeding == .mixedIn {
                 out.append(.init(id: "blood-\(key)", level: .urgent, title: "Get this bleeding checked",
                                  body: "Blood in the bowl or mixed into stool needs prompt medical advice, even if you have hemorrhoids. If it is heavy or won't stop, get emergency help."))
+            } else if log.bleeding == .onPaper && data.profile.isMinor {
+                out.append(.init(id: "paper-\(key)", level: .urgent, title: "Tell a doctor about the blood",
+                                 body: "Hard stool often causes a small tear, and that heals. Under 18, any blood should still be checked. Tell a parent or guardian and call your doctor."))
             } else if log.bleeding == .onPaper {
                 out.append(.init(id: "paper-\(key)", level: .advice, title: "Blood on the paper",
                                  body: "Small streaks are often from hemorrhoids or a fissure, but only a clinician can confirm that. Book a visit if this is new, keeps happening, or your bowel habit has changed."))
@@ -91,13 +94,15 @@ enum AlertEngine {
         var out: [HealthAlert] = []
         let past = data.movements.filter { $0.date <= now }
 
-        // Loose stools lasting more than two days, still going on.
+        // Loose stools lasting more than two days, still going on. Children dry out faster, so for them it is one day.
+        let minor = data.profile.isMinor
         var run: [StoolLog] = []
         for log in past.reversed() { if log.form.isLoose { run.append(log) } else { break } }
-        if let newest = run.first, let oldest = run.last, run.count >= 4,
-           newest.date.timeIntervalSince(oldest.date) > 2 * 86400, now.timeIntervalSince(newest.date) < 86400 {
-            out.append(.init(id: "diarrhea-\(oldest.id.uuidString)", level: .urgent, title: "Diarrhea for more than two days",
-                             body: "Contact a doctor if it isn't improving. Drink fluids with salts, such as an oral rehydration solution. Thirst, dark urine, dizziness and passing little urine are signs of dehydration."))
+        if let newest = run.first, let oldest = run.last, run.count >= (minor ? 2 : 4),
+           newest.date.timeIntervalSince(oldest.date) > (minor ? 1 : 2) * 86400, now.timeIntervalSince(newest.date) < 86400 {
+            out.append(.init(id: "diarrhea-\(oldest.id.uuidString)", level: .urgent, title: minor ? "Diarrhea for more than a day" : "Diarrhea for more than two days",
+                             body: minor ? "Children and teens can get dehydrated quickly, so call a doctor today. Take small sips of an oral rehydration solution. Get urgent care for very little urine, no tears when crying, unusual sleepiness, blood, or a high fever."
+                                 : "Contact a doctor if it isn't improving. Drink fluids with salts, such as an oral rehydration solution. Thirst, dark urine, dizziness and passing little urine are signs of dehydration."))
         }
 
         // No movement for more than three days, only if the person has been using the app.
@@ -108,7 +113,8 @@ enum AlertEngine {
                 || data.checkIns.contains { now.timeIntervalSince($0.date) < 2 * 86400 }
             if gap > 3 && active {
                 out.append(.init(id: "gap-\(last.id.uuidString)", level: .advice, title: "\(Int(gap)) days without a movement",
-                                 body: "Try fiber-rich food, water and a walk. See a doctor promptly if you also have constant belly pain, vomiting, fever, bleeding, or can't pass gas."))
+                                 body: "Try fiber-rich food, water and a walk. See a doctor promptly if you also have constant belly pain, vomiting, fever, bleeding, or can't pass gas."
+                                     + (minor ? " Under 18, ask a doctor before using a laxative." : "")))
             }
         }
 

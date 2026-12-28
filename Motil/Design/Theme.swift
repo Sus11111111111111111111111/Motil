@@ -1,56 +1,53 @@
 import SwiftUI
-import UIKit
 
 extension Color {
-    init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255,
-                           green: CGFloat((hex >> 8) & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        })
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: 1)
     }
 }
 
+/// Colors and shapes, taken from the design file. It is a light design, so the app always uses the light appearance.
 enum Theme {
-    static let canvas = Color(light: 0xECEEF0, dark: 0x0E0F12)
-    static let card = Color(light: 0xF7F8F9, dark: 0x1A1C20)
-    /// Buttons and fields that sit on a card.
-    static let raised = Color(light: 0xFFFFFF, dark: 0x2A2D33)
-    static let track = Color(light: 0xDFE3E7, dark: 0x32363D)
+    static let canvas = Color(hex: 0xEFF1F6)
+    static let card = Color(hex: 0xFFFFFF)
+    /// Tiles inside a white panel.
+    static let tile = Color(hex: 0xF8F9FC)
+    /// Buttons and fields that sit on a panel.
+    static let raised = Color(hex: 0xF3F4F8)
+    static let track = Color(hex: 0xE9ECF2)
+    static let hairline = Color(hex: 0x171A21).opacity(0.06)
 
-    static let ink = Color(light: 0x1A1D21, dark: 0xF4F5F6)
-    static let muted = Color(light: 0x656C78, dark: 0xA2A8B2)
-    /// The near-black pill of the main action, and the text on it.
-    static let action = Color(light: 0x16181C, dark: 0xF4F5F6)
-    static let onAction = Color(light: 0xFFFFFF, dark: 0x16181C)
+    static let ink = Color(hex: 0x171A21)
+    static let muted = Color(hex: 0x666F7E)
+    /// For units and minor labels.
+    static let faint = Color(hex: 0x828A9A)
 
-    /// The highlight. Always a fill with `onLime` text on it, never a text color.
-    static let lime = Color(light: 0xDCF72B, dark: 0xDCF72B)
-    static let onLime = Color(light: 0x1A1D21, dark: 0x1A1D21)
+    static let coral = Color(hex: 0xE67B62)
+    static let sky = Color(hex: 0x35A4C8)
+    static let mint = Color(hex: 0x8BE2C9)
 
-    /// The typical range behind a chart.
-    static let band = Color(light: 0xEEF5BE, dark: 0x333A22)
-
-    static let accent = Color(light: 0x23802E, dark: 0x6FD35F)
-    static let blue = Color(light: 0x2F6FDE, dark: 0x6C9DF5)
-    static let violet = Color(light: 0x7A56D8, dark: 0xA48BF0)
+    static let accent = ink
+    static let blue = Color(hex: 0x1F7FA3)
+    static let violet = Color(hex: 0x6F63B8)
 
     // Status colors. Always paired with an icon or a label.
-    static let good = accent
-    static let warn = Color(light: 0xA8520F, dark: 0xF2AE49)
-    static let bad = Color(light: 0xC4233F, dark: 0xFF7D8E)
-    static let warnFill = Color(light: 0xFCEBD9, dark: 0x42331F)
-    static let badFill = Color(light: 0xFDE3E7, dark: 0x45232B)
+    static let good = Color(hex: 0x1A8059)
+    static let warn = Color(hex: 0xA8520F)
+    static let bad = Color(hex: 0xC2412D)
+    static let goodFill = Color(hex: 0xE1F4EB)
+    static let warnFill = Color(hex: 0xFCEBD9)
+    static let badFill = Color(hex: 0xFDE8E2)
+    /// The typical range behind a chart.
+    static let band = Color(hex: 0xE3F5F0)
 
     static let corner: CGFloat = 30
     static let gap: CGFloat = 14
 }
 
-/// Quieter text. Gray on plain cards, and a tint of the text color on a color wash.
+/// Quieter text. Gray on panels, and a tint of white on a color wash.
 struct MutedStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.washInk?.opacity(0.88) ?? Theme.muted
+        environment.washInk?.opacity(0.92) ?? Theme.muted
     }
 }
 
@@ -69,39 +66,17 @@ extension EnvironmentValues {
     }
 }
 
-/// The soft color washes behind the most important card of a screen.
-/// The design's own stops are paler. These are deepened so the text on them stays readable.
-enum Aura {
-    case teal, green, ember, pink, amber
-
-    private var stops: [Gradient.Stop] {
-        func stop(_ hex: UInt32, _ at: CGFloat) -> Gradient.Stop { .init(color: Color(light: hex, dark: hex), location: at) }
-        switch self {
-        case .teal: return [stop(0x8FB3C4, 0), stop(0x4A8494, 0.32), stop(0x2F6570, 0.85)]
-        case .green: return [stop(0xE5B882, 0), stop(0x9DA962, 0.14), stop(0x5D9D48, 0.28), stop(0x479540, 0.42), stop(0x23802E, 0.8), stop(0x3A7F50, 1)]
-        case .ember: return [stop(0xC08A72, 0), stop(0xC4623A, 0.22), stop(0xB4552B, 0.45), stop(0x5C758A, 0.85), stop(0x4F687D, 1)]
-        case .pink: return [stop(0xE88AAA, 0), stop(0xD6477B, 0.22), stop(0xC92862, 0.55), stop(0xB51F55, 1)]
-        case .amber: return [stop(0xC7CCCC, 0), stop(0xD6A66B, 0.38), stop(0xDBB829, 0.85)]
-        }
-    }
-
-    /// The palest stop sits in the top trailing corner, away from the text.
-    var gradient: LinearGradient { LinearGradient(stops: stops, startPoint: .topTrailing, endPoint: .bottomLeading) }
-
-    var ink: Color { self == .amber ? Theme.onLime : .white }
-}
-
 extension StoolColor {
     var swatch: Color {
         switch self {
-        case .brown: return Color(light: 0x8A5A34, dark: 0x9C6A41)
-        case .darkBrown: return Color(light: 0x5A3820, dark: 0x6B452A)
-        case .green: return Color(light: 0x5E7A32, dark: 0x6F8D3E)
-        case .yellow: return Color(light: 0xD3A62B, dark: 0xD9AF3C)
-        case .orange: return Color(light: 0xC8702A, dark: 0xD37E39)
-        case .red: return Color(light: 0xA83232, dark: 0xBC4343)
-        case .black: return Color(light: 0x24201E, dark: 0x3A3532)
-        case .pale: return Color(light: 0xD5C9B1, dark: 0xDCD1BB)
+        case .brown: return Color(hex: 0x8A5A34)
+        case .darkBrown: return Color(hex: 0x5A3820)
+        case .green: return Color(hex: 0x5E7A32)
+        case .yellow: return Color(hex: 0xD3A62B)
+        case .orange: return Color(hex: 0xC8702A)
+        case .red: return Color(hex: 0xA83232)
+        case .black: return Color(hex: 0x24201E)
+        case .pale: return Color(hex: 0xD5C9B1)
         }
     }
 }
@@ -109,7 +84,7 @@ extension StoolColor {
 extension StrainEstimate.Level {
     var tone: Badge.Tone {
         switch self {
-        case .low: return .lime
+        case .low: return .good
         case .moderate: return .warn
         case .high: return .bad
         }

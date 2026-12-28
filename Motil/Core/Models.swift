@@ -273,13 +273,15 @@ struct CheckIn: Codable, Identifiable, Equatable {
 // MARK: - Profile
 
 enum FiberGroup: String, Codable, CaseIterable, Identifiable {
+    /// `unspecified` only means the question hasn't been answered yet.
     case women, men, unspecified
+    static let choices: [FiberGroup] = [.women, .men]
     var id: String { rawValue }
     var title: String {
         switch self {
         case .women: return "Female"
         case .men: return "Male"
-        case .unspecified: return "Prefer not to say"
+        case .unspecified: return "Not set"
         }
     }
 }
@@ -300,12 +302,39 @@ struct Profile: Codable, Equatable {
     var reminderTime = ClockTime(hour: 20, minute: 30)
     var healthOn = false
 
-    /// US Dietary Guidelines adequate intakes, which run from 22 to 34 g for adults.
+    /// Read sleep, steps, food and symptom data too, not only heart rate. Optional for the same reason as `limitAlarm`.
+    var healthAll: Bool?
+
+    /// People under 18 get child guidance: their own fiber goal, and earlier advice to call a doctor.
+    var isMinor: Bool { age < 18 }
+    static let ages = 2...110
+
+    /// Grams a day by age and sex, from the US Dietary Guidelines table of daily goals.
     var fiberGoal: Double {
+        let goals: (female: Double, male: Double)
+        switch age {
+        case ..<4: goals = (14, 14)
+        case ..<9: goals = (17, 20)
+        case ..<14: goals = (22, 25)
+        case ..<19: goals = (25, 31)
+        case ..<31: goals = (28, 34)
+        case ..<51: goals = (25, 31)
+        default: goals = (22, 28)
+        }
         switch fiberGroup {
-        case .women: return age <= 30 ? 28 : (age <= 50 ? 25 : 22)
-        case .men: return age <= 30 ? 34 : (age <= 50 ? 31 : 28)
-        case .unspecified: return 28
+        case .women: return goals.female
+        case .men: return goals.male
+        case .unspecified: return ((goals.female + goals.male) / 2).rounded()
+        }
+    }
+
+    /// A starting point in milliliters. Children need less: about 4 cups for toddlers, 5 up to age 8, then 7 to 8.
+    var suggestedWater: Double {
+        switch age {
+        case ..<4: return 1000
+        case ..<9: return 1250
+        case ..<18: return 1750
+        default: return 2000
         }
     }
 }

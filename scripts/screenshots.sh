@@ -20,12 +20,14 @@ shoot() { # name, then launch arguments
 shoot warmup -screen today # The first launch is slow, so its picture is thrown away.
 sleep 10
 rm build/screenshots/warmup.png
-for MODE in light dark; do
-  xcrun simctl ui "$DEVICE" appearance $MODE
-  for SCREEN in today food trends care session wrapup over log result condition welcome medicines settings; do
-    shoot "$SCREEN-$MODE" -screen $SCREEN
-  done
-  for SCREEN in today trends care log result; do
-    shoot "$SCREEN-bottom-$MODE" -screen $SCREEN -bottom YES
-  done
+for SCREEN in today food trends care session wrapup over log result condition welcome about plan medicines settings; do
+  shoot "$SCREEN" -screen $SCREEN
+done
+for SCREEN in today food trends care log result condition plan settings; do
+  shoot "$SCREEN-bottom" -screen $SCREEN -bottom YES
+done
+# Larger text, to catch anything that gets cut off.
+xcrun simctl ui "$DEVICE" content_size accessibility-medium
+for SCREEN in today trends care log; do
+  shoot "$SCREEN-large" -screen $SCREEN
 done

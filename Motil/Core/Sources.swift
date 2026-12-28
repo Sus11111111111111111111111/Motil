@@ -82,6 +82,9 @@ enum Sources {
         s("laxatives", "Laxatives", "NHS", "https://www.nhs.uk/medicines/laxatives/"),
         s("applehr", "Monitor your heart rate with Apple Watch", "Apple", "https://support.apple.com/en-us/120277"),
         s("valsalva", "Blood pressure and heart rate during defecation", "American Heart Journal, 1974 (via PubMed)", "https://pubmed.ncbi.nlm.nih.gov/?term=Littler+Honour+Sleight+micturition+defaecation"),
+        s("fiberkids", "Daily nutritional goals by age and sex", "Dietary Guidelines for Americans, 2020-2025", "https://www.dietaryguidelines.gov/sites/default/files/2020-12/Dietary_Guidelines_for_Americans_2020-2025.pdf"),
+        s("waterkids", "Choose water for healthy hydration", "American Academy of Pediatrics", "https://www.healthychildren.org/English/healthy-living/nutrition/Pages/Choose-Water-for-Healthy-Hydration.aspx"),
+        s("constipationkids", "Treatment for constipation in children", "NIDDK", "https://www.niddk.nih.gov/health-information/digestive-diseases/constipation-children/treatment"),
     ]
 
     private static func s(_ id: String, _ title: String, _ publisher: String, _ url: String) -> Source {

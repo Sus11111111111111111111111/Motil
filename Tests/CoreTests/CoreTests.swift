@@ -342,4 +342,79 @@ final class CoreTests: XCTestCase {
         let p = Insights.patterns(d)
         XCTAssertEqual(p.map(\.name), ["Spicy dish"]); XCTAssertGreaterThan(p[0].difference, 1)
     }
+
+    // MARK: Ages, plan, motivation and Apple Health
+
+    private func log(_ hoursAgo: Double, _ form: StoolForm, now: Date, edit: (inout StoolLog) -> Void = { _ in }) -> StoolLog {
+        var log = StoolLog(date: now.addingTimeInterval(-hoursAgo * 3600), form: form)
+        edit(&log)
+        return log
+    }
+
+    func testFiberGoalFollowsAgeAndSex() {
+        let expected: [(Int, FiberGroup, Double)] = [(3, .men, 14), (6, .women, 17), (6, .men, 20), (12, .women, 22), (12, .men, 25),
+                                                     (16, .women, 25), (16, .men, 31), (18, .men, 31), (25, .women, 28), (25, .men, 34), (40, .men, 31), (60, .women, 22)]
+        for (age, sex, grams) in expected {
+            var p = Profile()
+            p.age = age
+            p.fiberGroup = sex
+            XCTAssertEqual(p.fiberGoal, grams, "\(age) \(sex)")
+        }
+        XCTAssertEqual(FiberGroup.choices, [.women, .men])
+    }
+
+    func testChildrenAreSentToADoctorSooner() {
+        let now = Date()
+        var d = AppData()
+        d.stools = [log(27, .liquid, now: now), log(2, .liquid, now: now)]
+        XCTAssertFalse(AlertEngine.alerts(d, now: now).contains { $0.title.contains("Diarrhea") })
+        d.profile.age = 9
+        XCTAssertTrue(AlertEngine.alerts(d, now: now).contains { $0.title.contains("more than a day") && $0.level == .urgent })
+        d.stools = [log(2, .smooth, now: now) { $0.bleeding = .onPaper }]
+        XCTAssertEqual(AlertEngine.alerts(d, now: now).first?.level, .urgent)
+        d.profile.age = 30
+        XCTAssertEqual(AlertEngine.alerts(d, now: now).first?.level, .advice)
+    }
+
+    func testPlanCoversEveryConditionAndEveryStepHasAPlace() {
+        XCTAssertEqual(CarePlan.make(profile: Profile(), conditions: []).steps.map(\.id), CarePlan.basics)
+        for info in ConditionLibrary.all {
+            let plan = CarePlan.make(profile: Profile(), conditions: [UserCondition(conditionID: info.id, startDate: Date())])
+            XCTAssertEqual(plan.goals.count, 1)
+            XCTAssertFalse(plan.steps.isEmpty, info.id)
+            XCTAssertEqual(PlanMoment.allCases.flatMap { plan.steps(at: $0) }.count, plan.steps.count, info.id)
+        }
+        let both = CarePlan.make(profile: Profile(), conditions: ["fissure-acute", "constipation"].map { UserCondition(conditionID: $0, startDate: Date()) })
+        XCTAssertEqual(Set(both.steps.map(\.id)).count, both.steps.count)
+        XCTAssertEqual(CarePlan.span(5...7), "5 to 7 days")
+        XCTAssertEqual(CarePlan.span(28...56), "4 to 8 weeks")
+    }
+
+    func testEncouragementNeverTalksOverAWarning() {
+        let now = Date()
+        var d = AppData()
+        XCTAssertEqual(Cheer.today(d, now: now).title, "Start with one small thing")
+        d.stools = [log(3, .hardLumps, now: now) { $0.pain = 6 }]
+        XCTAssertTrue(Cheer.today(d, now: now).title.contains("rough"))
+        d.stools = [log(3, .smooth, now: now) { $0.bleeding = .inBowl }]
+        XCTAssertTrue(Cheer.today(d, now: now).title.contains("checked"))
+    }
+
+    func testOverlappingSleepIsCountedOnce() {
+        let t = Date(timeIntervalSince1970: 0)
+        func at(_ hours: Double) -> Date { t.addingTimeInterval(hours * 3600) }
+        XCTAssertEqual(SleepMath.merged([(at(0), at(7)), (at(1), at(6)), (at(6.5), at(8))]) / 3600, 8, accuracy: 0.001)
+        XCTAssertEqual(SleepMath.merged([(at(3), at(4)), (at(0), at(2))]) / 3600, 3, accuracy: 0.001)
+    }
+
+    func testHealthLinksNeedEnoughDaysAndAClearGap() {
+        let now = Date()
+        let days = (0..<12).map { HealthDay(day: Day.key(Day.adding(-$0, to: now)), values: [.sleep: $0 % 2 == 0 ? 8 : 5]) }
+        let logs = (0..<12).map { StoolLog(date: Day.adding(-$0, to: now), form: $0 % 2 == 0 ? .smooth : .hardLumps) }
+        let link = HealthInsights.links(days, movements: logs).first
+        XCTAssertEqual(link?.metric, .sleep)
+        XCTAssertEqual(link?.withMore, 1)
+        XCTAssertEqual(link?.withLess, 0)
+        XCTAssertTrue(HealthInsights.links(days, movements: Array(logs.prefix(6))).isEmpty)
+    }
 }

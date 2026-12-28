@@ -15,6 +15,8 @@ final class AppStore {
     /// The full-screen timer, log and result steps. Nil when none is showing.
     var flow: Flow?
     var notice: String?
+    /// Read fresh from Apple Health each time the app opens. Never saved.
+    private(set) var healthDays: [HealthDay] = []
 
     @ObservationIgnored private let storage: Storage?
     @ObservationIgnored private var canSave = false
@@ -30,6 +32,9 @@ final class AppStore {
     init(sample: AppData) {
         storage = nil
         data = sample
+        #if DEBUG
+        healthDays = SampleData.healthDays()
+        #endif
     }
 
     private func load() {
@@ -60,7 +65,7 @@ final class AppStore {
     func becameActive() async {
         if storage != nil && !canSave { load() }
         await notifications.refresh(data)
-        await fillMissingHeartRates()
+        await refreshHealth()
     }
 
     // MARK: Session
@@ -198,11 +203,15 @@ final class AppStore {
             data.conditions = conditionIDs.map { UserCondition(conditionID: $0, startDate: Date()) }
             data.medications = medications
         }
-        Task { await notifications.refresh(data) }
+        Task {
+            await notifications.refresh(data)
+            await refreshHealth()
+        }
     }
 
     func eraseEverything() {
         change { $0 = AppData() }
+        healthDays = []
         try? FileManager.default.removeItem(at: Export.fileURL)
         notifications.endSession()
         flow = nil
@@ -215,23 +224,40 @@ final class AppStore {
     var alerts: [HealthAlert] { AlertEngine.alerts(data) }
     var streak: Streak { Streak.compute(data) }
 
-    /// Care tasks for every active condition, without repeats.
-    var planTasks: [CareTask] {
-        var seen = Set<String>()
-        return data.activeConditions
-            .flatMap { ConditionLibrary.info(for: $0).tasks }
-            .filter { seen.insert($0).inserted }
-            .compactMap { CareTasks.byID[$0] }
+    var plan: CarePlan { CarePlan.make(profile: data.profile, conditions: data.activeConditions) }
+
+    /// Today's totals, including what other apps saved to Apple Health.
+    func healthToday(_ metric: HealthMetric) -> Double {
+        healthDays.last { $0.day == Day.key(Date()) }?.values[metric] ?? 0
     }
+    var fiberToday: Double { data.fiber(on: Date()) + healthToday(.fiber) }
+    var waterToday: Double { data.waterTotal(on: Date()) + healthToday(.water) * 1000 }
 
     // MARK: Apple Health
 
     /// Returns what went wrong, so the screen that asked can show it. An alert here would be hidden behind the Settings sheet.
-    func connectHealth() async -> String? {
-        let problem = await health.requestAccess()
-        updateProfile { $0.healthOn = problem == nil }
-        if problem == nil { await fillMissingHeartRates() }
+    func connectHealth(everything: Bool) async -> String? {
+        let problem = await health.requestAccess(everything: everything)
+        updateProfile {
+            $0.healthOn = problem == nil
+            $0.healthAll = everything && problem == nil
+        }
+        if problem == nil { await refreshHealth() }
         return problem
+    }
+
+    func disconnectHealth() {
+        updateProfile { $0.healthOn = false; $0.healthAll = false }
+        healthDays = []
+    }
+
+    func refreshHealth() async {
+        guard storage != nil else { return }
+        await fillMissingHeartRates()
+        let wanted = data.profile.healthOn && data.profile.healthAll == true
+        let days = wanted ? await health.days(90) : []
+        // The person may have switched it off while the data was loading.
+        healthDays = data.profile.healthAll == true ? days : []
     }
 
     /// Watch readings can reach the phone late, so recent sessions are checked again each time the app opens.

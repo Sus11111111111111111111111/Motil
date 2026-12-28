@@ -1,15 +1,20 @@
 import SwiftUI
 
 struct RootView: View {
-    enum Tab: String { case today, food, trends, care }
+    enum Tab: String, CaseIterable, Identifiable {
+        case today, food, trends, care
+        var id: String { rawValue }
+        var title: String { rawValue.capitalized }
+    }
 
     @Environment(AppStore.self) private var store
     @State private var tab = RootView.initialTab
+    @State private var showSettings = false
 
     var body: some View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "screen") {
-        case "medicines", "welcome": OnboardingView()
+        case "medicines", "welcome", "about", "plan": OnboardingView()
         case "settings": SettingsView()
         case "condition":
             if let first = store.data.conditions.first { NavigationStack { ConditionView(conditionID: first.id) } }
@@ -22,16 +27,21 @@ struct RootView: View {
 
     @ViewBuilder private var main: some View {
         if store.data.profile.onboarded {
-            TabView(selection: $tab) {
-                TodayView(openCare: { tab = .care }, openFood: { tab = .food })
-                    .tabItem { Label("Today", systemImage: "circle.circle") }.tag(Tab.today)
-                FoodView()
-                    .tabItem { Label("Food", systemImage: "fork.knife") }.tag(Tab.food)
-                TrendsView()
-                    .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }.tag(Tab.trends)
-                CareView()
-                    .tabItem { Label("Care", systemImage: "heart.text.square") }.tag(Tab.care)
+            NavigationStack {
+                Group {
+                    switch tab {
+                    case .today: TodayView(openCare: { tab = .care })
+                    case .food: FoodView()
+                    case .trends: TrendsView()
+                    case .care: CareView()
+                    }
+                }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    TopBar(tab: $tab, name: store.data.profile.name) { showSettings = true }
+                }
+                .toolbar(.hidden, for: .navigationBar)
             }
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(isPresented: flowShown) { FlowView() }
             .alert("Motil", isPresented: noticeShown) {
                 Button("OK") { store.notice = nil }
@@ -73,6 +83,94 @@ struct RootView: View {
         }
     }
     #endif
+}
+
+/// The floating pills from the design. They take the place of a tab bar.
+private struct TopBar: View {
+    @Binding var tab: RootView.Tab
+    var name: String
+    var openSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { mark; pills }
+                HStack(spacing: 6) { pills }
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { pills } }
+            }
+            Spacer(minLength: 0)
+            Button(action: openSettings) {
+                Group {
+                    if let initial = name.trimmingCharacters(in: .whitespaces).first {
+                        Text(String(initial).uppercased()).font(.app(.headline)).foregroundStyle(.white)
+                    } else {
+                        Image(systemName: "person.fill").foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                .background(LinearGradient(colors: [Color(hex: 0x7A8494), Theme.ink], startPoint: .top, endPoint: .bottom), in: Circle())
+                .frame(width: 44, height: 44)
+                .background(Color.white.opacity(0.94), in: Circle())
+                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+        .background {
+            LinearGradient(stops: [
+                Gradient.Stop(color: Theme.canvas, location: 0),
+                Gradient.Stop(color: Theme.canvas.opacity(0.92), location: 0.7),
+                Gradient.Stop(color: Theme.canvas.opacity(0), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .top)
+        }
+        .sensoryFeedback(.selection, trigger: tab)
+    }
+
+    private var mark: some View {
+        PulseGlyph()
+            .stroke(Theme.ink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            .frame(width: 18, height: 18)
+            .frame(width: 44, height: 44)
+            .background(Color.white.opacity(0.98), in: Circle())
+            .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+
+    private var pills: some View {
+        ForEach(RootView.Tab.allCases) { item in
+            let on = item == tab
+            Button { tab = item } label: {
+                Text(item.title)
+                    .font(.app(.footnote, on ? .semibold : .medium))
+                    .fixedSize()
+                    .foregroundStyle(on ? Color.white : Theme.muted)
+                    .padding(.horizontal, 13)
+                    .frame(minHeight: 44)
+                    .background(on ? Theme.ink : Color.white.opacity(0.92), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: on ? 0 : 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        }
+    }
+}
+
+/// The small heartbeat mark from the design.
+struct PulseGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = rect.width / 16
+        let points: [(CGFloat, CGFloat)] = [(1.5, 8.5), (4.5, 8.5), (6.2, 4.2), (8.4, 11.8), (10.4, 6.8), (11.6, 8.5), (14.5, 8.5)]
+        var path = Path()
+        for (i, p) in points.enumerated() {
+            let point = CGPoint(x: p.0 * s, y: p.1 * s)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        return path
+    }
 }
 
 /// Timer, then log, then result, all in one cover so steps never race each other.

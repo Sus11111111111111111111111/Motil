@@ -9,7 +9,7 @@ struct ForecastView: View {
             Card {
                 VStack(spacing: 14) {
                     StoolArt(form: forecast.form, color: forecast.colors.first?.color ?? .brown).frame(height: 130)
-                    Text(forecast.headline).font(.app(.title2, .medium))
+                    Text(forecast.headline).font(.app(.title2))
                     ScaleBar(low: forecast.low, high: forecast.high, value: forecast.expected)
                     Text("Confidence: \(forecast.confidence.rawValue.lowercased()). It grows as you log more meals and movements.")
                         .font(.app(.footnote)).foregroundStyle(.muted).multilineTextAlignment(.center)
@@ -107,7 +107,7 @@ struct ScaleBar: View {
                 let x = { (v: Double) -> CGFloat in geo.size.width * CGFloat((v - 1) / 6) }
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.track).frame(height: 8)
-                    Capsule().fill(Theme.accent.opacity(0.35)).frame(width: max(8, x(high) - x(low)), height: 8).offset(x: x(low))
+                    Capsule().fill(LinearGradient(colors: Spectrum.sea, startPoint: .leading, endPoint: .trailing)).frame(width: max(8, x(high) - x(low)), height: 8).offset(x: x(low))
                     Circle().fill(Theme.accent).frame(width: 18, height: 18)
                         .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
                         .offset(x: min(geo.size.width - 18, max(0, x(value) - 9)))

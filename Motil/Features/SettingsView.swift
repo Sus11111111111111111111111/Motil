@@ -15,12 +15,15 @@ struct SettingsView: View {
             Form {
                 Section("You") {
                     TextField("Name", text: field(\.name))
-                    Stepper("Age: \(store.data.profile.age)", value: field(\.age), in: 18...110)
-                    Picker("Sex, for fiber goal", selection: field(\.fiberGroup)) {
-                        ForEach(FiberGroup.allCases) { Text($0.title).tag($0) }
+                    Picker("Age", selection: field(\.age)) {
+                        ForEach(Profile.ages, id: \.self) { Text("\($0)").tag($0) }
                     }
+                    Picker("Sex", selection: field(\.fiberGroup)) {
+                        ForEach(FiberGroup.choices) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                     LabeledContent("Fiber goal", value: "\(Int(store.data.profile.fiberGoal)) g a day")
-                    Stepper("Water goal: \(Format.number(store.data.profile.waterGoal / 1000)) L", value: field(\.waterGoal), in: 1000...5000, step: 250)
+                    Stepper("Water goal: \(Format.number(store.data.profile.waterGoal / 1000)) L", value: field(\.waterGoal), in: 750...5000, step: 250)
                 }
                 Section {
                     TimeLimitSteppers(nudge: field(\.nudgeMinutes), limit: field(\.limitMinutes))
@@ -48,21 +51,7 @@ struct SettingsView: View {
                 } footer: {
                     if !notificationsAllowed { Text("Notifications are off, so the timer can't alert you when your phone is locked.") }
                 }
-                Section {
-                    if !HealthService.isAllowedBySigning {
-                        LabeledContent("Apple Health", value: "Not available")
-                    } else if store.data.profile.healthOn {
-                        LabeledContent("Apple Health", value: "Connected")
-                    } else {
-                        Button("Connect Apple Health") { Task { healthProblem = await store.connectHealth() } }
-                    }
-                } footer: {
-                    if !HealthService.isAllowedBySigning {
-                        Text(HealthService.signingProblem)
-                    } else {
-                        Text(healthProblem ?? "Motil only reads heart rate. If nothing shows up, check Health, then your profile picture, Apps, Motil.")
-                    }
-                }
+                healthSection
                 Section {
                     if let exportURL { ShareLink("Export logs (CSV)", item: exportURL) }
                     Button("Erase all data", role: .destructive) { confirmErase = true }
@@ -89,6 +78,32 @@ struct SettingsView: View {
                 Text("This deletes every log, medicine and setting. It can't be undone.")
             }
         }
+    }
+
+    @ViewBuilder private var healthSection: some View {
+        let profile = store.data.profile
+        Section {
+            if !HealthService.isAllowedBySigning {
+                LabeledContent("Apple Health", value: "Not available")
+            } else {
+                Toggle("Heart rate during visits", isOn: Binding(get: { profile.healthOn }, set: { on in
+                    if on { connect(everything: false) } else { store.disconnectHealth() }
+                }))
+                Toggle("All gut-related data", isOn: Binding(get: { profile.healthAll == true }, set: { on in connect(everything: on) }))
+            }
+        } header: {
+            Text("Apple Health")
+        } footer: {
+            if !HealthService.isAllowedBySigning {
+                Text(HealthService.signingProblem)
+            } else {
+                Text(healthProblem ?? "\u{201C}All\u{201D} adds sleep, steps, exercise, energy, water, fiber, caffeine, heart rate variability, breathing rate, temperature, weight and gut symptoms. Motil only reads them, on this iPhone. To choose one by one, open Health, tap your picture, then Apps, then Motil.")
+            }
+        }
+    }
+
+    private func connect(everything: Bool) {
+        Task { healthProblem = await store.connectHealth(everything: everything) }
     }
 
     private func field<Value>(_ path: WritableKeyPath<Profile, Value>) -> Binding<Value> {

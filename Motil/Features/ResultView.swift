@@ -22,7 +22,7 @@ struct ResultView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 24)
                     .padding(.vertical, 10)
-                    .background(Theme.canvas, ignoresSafeAreaEdges: .bottom)
+                    .background { BottomFade() }
             }
         }
     }
@@ -30,7 +30,7 @@ struct ResultView: View {
     private func summary(_ log: StoolLog) -> some View {
         Card {
             HStack(spacing: 16) {
-                StoolArt(form: log.form, color: log.color).frame(width: 110, height: 80)
+                StoolArt(form: log.form, color: log.color).frame(width: 130, height: 82)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(log.form.title).font(.app(.headline))
                     Text(log.form.meaning).font(.app(.subheadline)).foregroundStyle(.muted)
@@ -60,15 +60,14 @@ struct ResultView: View {
 
     private var streak: some View {
         let streak = store.streak
+        let cheer = Cheer.today(store.data)
         return Card {
-            HStack(spacing: 14) {
-                Image(systemName: "flame.fill").font(.app(.title2)).foregroundStyle(Theme.warn)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak").font(.app(.headline))
-                    if let next = streak.next {
-                        Text("\(next - streak.current) to go until \(next) days").font(.app(.subheadline)).foregroundStyle(.muted)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                PanelTitle(text: streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak",
+                           note: streak.next.map { "\($0 - streak.current) to go until \($0)" } ?? "")
+                if let next = streak.next { Bar(progress: Double(streak.current) / Double(next), colors: Spectrum.sea) }
+                Text(cheer.title).font(.app(.title3)).padding(.top, 4)
+                Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
             }
         }
     }
@@ -87,18 +86,12 @@ struct StrainCard: View {
                     Spacer()
                     Badge(text: estimate.level.rawValue, symbol: estimate.level.symbol, tone: estimate.level.tone)
                 }
-                BigNumber(value: "\(estimate.score)", unit: "of 100")
-                ForEach(estimate.parts) { part in
-                    VStack(spacing: 6) {
-                        HStack {
-                            Text(part.name)
-                            Spacer()
-                            Text(part.detail).foregroundStyle(.muted)
-                        }
-                        .font(.app(.subheadline))
-                        Bar(progress: part.value, tint: Theme.accent)
-                    }
-                    .accessibilityElement(children: .combine)
+                Dial(progress: Double(estimate.score) / 100, value: "\(estimate.score)", unit: "/100", low: "Easy", high: "Hard")
+                    .frame(maxWidth: 240)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 6)
+                ForEach(Array(estimate.parts.enumerated()), id: \.element.id) { index, part in
+                    SpectrumRow(name: part.name, progress: part.value, value: part.detail, colors: Spectrum.all[index % Spectrum.all.count], flagged: part.value >= 0.7)
                 }
                 if let note = StrainEstimator.discomfortNote(log) {
                     Text(note).font(.app(.subheadline))

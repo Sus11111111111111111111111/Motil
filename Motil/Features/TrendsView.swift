@@ -4,40 +4,136 @@ import SwiftUI
 struct TrendsView: View {
     @Environment(AppStore.self) private var store
     @State private var days = 30
+    @State private var healthProblem: String?
 
     var body: some View {
         let logs = Insights.inRange(store.data, days: days)
-        NavigationStack {
-            Page {
-                Picker("Range", selection: $days) {
-                    Text("Week").tag(7)
-                    Text("Month").tag(30)
-                    Text("3 months").tag(90)
-                }
-                .pickerStyle(.segmented)
-                if logs.isEmpty {
-                    ContentUnavailableView("No logs in this range", systemImage: "chart.xyaxis.line",
-                                           description: Text("Log a movement and your charts will start here."))
-                        .padding(.top, 60)
-                } else {
-                    charts(logs)
-                }
-                fiberChart
-                patterns
+        Page {
+            PageHeader(title: "Trends", detail: logs.isEmpty ? "Your charts start with the first log" : "\(logs.count) visits in this range")
+            overview(logs)
+            if !logs.isEmpty {
+                comfort(logs)
+                charts(logs)
+            }
+            fiberChart
+            health
+            patterns
+        }
+    }
+
+    /// The design's four-tile panel.
+    private func overview(_ logs: [StoolLog]) -> some View {
+        let moves = logs.filter(\.passed)
+        let typical = moves.map(\.form.isTypical)
+        let share = moves.isEmpty ? nil : Int((Double(typical.filter { $0 }.count) / Double(moves.count) * 100).rounded())
+        let minutes = logs.compactMap(\.minutes)
+        let limit = Double(store.data.profile.limitMinutes)
+        let over = minutes.filter { $0 > limit }.count
+        let hours = Dictionary(grouping: moves) { Calendar.current.component(.hour, from: $0.date) }.mapValues(\.count)
+        let usual = hours.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+        let easy = logs.map { StrainEstimator.estimate($0).level == .low && $0.pain <= 2 }
+        let easyShare = logs.isEmpty ? nil : Int((Double(easy.filter { $0 }.count) / Double(logs.count) * 100).rounded())
+        return Card(padding: 18) {
+            VStack(alignment: .leading, spacing: 16) {
+                PillPicker(options: [(7, "Week"), (30, "Month"), (90, "3 months")], selection: $days)
                 NavigationLink { HistoryView() } label: {
-                    Card {
-                        HStack {
-                            Label("All logs", systemImage: "list.bullet")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
+                    HStack {
+                        Text("Your visits").font(.app(.title2))
+                        Spacer()
+                        Text("All logs").font(.app(.footnote, .medium)).foregroundStyle(.muted)
+                        ArrowDot(size: 32)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 12)], spacing: 12) {
+                    ReadingTile(title: "Form", wash: nil, value: share.map { "\($0)" } ?? "–", unit: share == nil ? "" : "%",
+                                caption: "in the typical range") { VisitMap(typical: typical) }
+                    ReadingTile(title: "Toilet time", wash: .coral, value: minutes.mean.map { Format.number($0) } ?? "–", unit: minutes.isEmpty ? "" : "min",
+                                caption: minutes.isEmpty ? "No timed visits" : (over == 0 ? "All under your limit" : "\(over) of \(minutes.count) over your limit")) {
+                        LimitSlider(progress: (minutes.mean ?? 0) / limit)
+                    }
+                    ReadingTile(title: "Usual time", wash: nil, value: usual.map(clock) ?? "–",
+                                caption: usual == nil ? "Shows after a few logs" : "Midnight to midnight") { DayTrace(hours: hours) }
+                    ReadingTile(title: "Easy visits", wash: .lagoon, value: easyShare.map { "\($0)" } ?? "–", unit: easyShare == nil ? "" : "%",
+                                caption: "Low strain, little pain") { EaseTrace(easy: easy) }
+                }
+            }
+        }
+    }
+
+    private func clock(_ hour: Int) -> String { ClockTime(hour: hour, minute: 0).date.formatted(.dateTime.hour()) }
+
+    private func comfort(_ logs: [StoolLog]) -> some View {
+        let shown = Array(logs.suffix(24))
+        let strain = shown.map { Double(StrainEstimator.estimate($0).score) / 100 }
+        let hardest = shown.indices.max { strain[$0] + Double(shown[$0].pain) / 10 < strain[$1] + Double(shown[$1].pain) / 10 }
+        let note = hardest.map { "Hardest visit: \(shown[$0].date.formatted(.dateTime.day().month(.abbreviated)))" } ?? ""
+        return StripCard(title: "Pain and strain", tag: "Last \(shown.count)", footer: note, link: "") {
+            TraceStrip(topName: "Pain", bottomName: "Strain", top: shown.map { Double($0.pain) / 10 }, bottom: strain, focus: hardest)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Pain and strain over the last \(shown.count) visits. \(note). The charts below have the details.")
+    }
+
+    @ViewBuilder private var health: some View {
+        let range = store.healthDays.suffix(days)
+        let metrics = HealthMetric.allCases.compactMap { metric in HealthInsights.average(metric, Array(range)).map { (metric, $0) } }
+        if store.data.profile.healthAll == true {
+            SectionTitle(text: "Apple Health")
+            Card {
+                if metrics.isEmpty {
+                    Text("No data yet. In the Health app, tap your picture, then Apps, then Motil, and check what's switched on.")
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        PanelTitle(text: "Daily averages", note: "\(range.count) days")
+                        ForEach(metrics, id: \.0) { metric, value in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(metric.title).font(.app(.subheadline)).foregroundStyle(.muted)
+                                Spacer()
+                                BigNumber(value: metric == .steps ? Int(value).formatted() : Format.number(value), unit: metric == .steps ? "" : metric.unit, size: 20)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                        let symptoms = HealthInsights.symptoms(Array(range))
+                        if !symptoms.isEmpty {
+                            Divider()
+                            Text("Symptoms logged: " + symptoms.prefix(4).map { "\($0.name.lowercased()) on \($0.days == 1 ? "1 day" : "\($0.days) days")" }.joined(separator: ", "))
+                                .font(.app(.subheadline))
                         }
                     }
                 }
-                .buttonStyle(.plain)
             }
-            .navigationTitle("Trends")
+            let links = HealthInsights.links(store.healthDays, movements: store.data.movements)
+            if !links.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 16) {
+                        PanelTitle(text: "What goes with better days", note: "typical form")
+                        ForEach(links) { link in
+                            VStack(alignment: .leading, spacing: 10) {
+                                SpectrumRow(name: "More \(link.metric.title.lowercased())", progress: link.withMore, value: percent(link.withMore), colors: Spectrum.sea)
+                                SpectrumRow(name: "Less", progress: link.withLess, value: percent(link.withLess), colors: Spectrum.gray)
+                            }
+                        }
+                        Text("Split at your own midpoint. These happened together, which doesn't prove one caused the other.").font(.app(.footnote)).foregroundStyle(.muted)
+                    }
+                }
+            }
+        } else if HealthService.isAllowedBySigning {
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    PanelTitle(text: "See what goes with better days")
+                    Text("Let Motil read sleep, steps, water, fiber, heart and gut symptoms from Apple Health. It stays on this iPhone.")
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
+                    Button("Use Apple Health data") { Task { healthProblem = await store.connectHealth(everything: true) } }.buttonStyle(QuietButtonStyle())
+                    if let healthProblem { Text(healthProblem).font(.app(.footnote)) }
+                }
+            }
         }
     }
+
+    private func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
 
     @ViewBuilder private func charts(_ logs: [StoolLog]) -> some View {
         let moves = logs.filter(\.passed)
@@ -81,11 +177,11 @@ struct TrendsView: View {
                 Chart {
                     ForEach(values) { item in
                         BarMark(x: .value("Day", item.date, unit: .day), y: .value("Grams", item.value))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(LinearGradient(colors: [Color(hex: 0x3FB79A), Color(hex: 0x213F95)], startPoint: .top, endPoint: .bottom))
                             .cornerRadius(3)
                     }
                     RuleMark(y: .value("Goal", store.data.profile.fiberGoal))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Theme.muted)
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.app(.caption2)).foregroundStyle(.muted) }
                 }
@@ -137,10 +233,10 @@ struct ChartCard<Plot: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.app(.headline))
-                    BigNumber(value: value, unit: unit, size: 34)
-                    Text(summary).font(.app(.subheadline)).foregroundStyle(.muted)
+                    BigNumber(value: value, unit: unit, size: 36)
+                    Text(summary).font(.app(.footnote)).foregroundStyle(.muted)
                 }
-                plot.frame(height: 170)
+                plot.frame(height: 170).font(.mono(11))
             }
         }
     }
@@ -230,6 +326,9 @@ private struct MetricChart: View {
         self.value = value
     }
 
+    /// Time is sky blue and discomfort is coral, on every screen.
+    private var tint: Color { title == "Toilet time" ? Color(hex: 0x0077BE) : Color(hex: 0xD0573E) }
+
     private var top: Double {
         ceiling ?? max((logs.map(value).max() ?? 1) * 1.15, (reference ?? 0) * 1.25)
     }
@@ -243,27 +342,27 @@ private struct MetricChart: View {
                 ForEach(logs) { log in
                     if bars {
                         BarMark(x: .value("Date", log.date), y: .value(title, value(log)), width: .fixed(days > 30 ? 2 : (days > 7 ? 5 : 12)))
-                            .foregroundStyle(Theme.accent.opacity(selected == nil || selected?.id == log.id ? 1 : 0.4))
+                            .foregroundStyle(LinearGradient(colors: [tint, tint.opacity(0.55)], startPoint: .top, endPoint: .bottom).opacity(selected == nil || selected?.id == log.id ? 1 : 0.35))
                             .cornerRadius(3)
                     } else {
                         AreaMark(x: .value("Date", log.date), y: .value(title, value(log)))
-                            .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.22), Theme.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                            .foregroundStyle(LinearGradient(colors: [tint.opacity(0.28), tint.opacity(0)], startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Date", log.date), y: .value(title, value(log)))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(tint)
                             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                     }
                 }
                 if !bars, let last = selected ?? logs.last {
                     PointMark(x: .value("Date", last.date), y: .value(title, value(last)))
-                        .foregroundStyle(Theme.lime.opacity(0.7))
+                        .foregroundStyle(Theme.coral.opacity(0.28))
                         .symbolSize(380)
                     PointMark(x: .value("Date", last.date), y: .value(title, value(last)))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.coral)
                         .symbolSize(80)
                 }
                 if let reference {
                     RuleMark(y: .value("Limit", reference))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Theme.muted)
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .annotation(position: .top, alignment: .trailing) { Text(referenceLabel).font(.app(.caption2)).foregroundStyle(.muted) }
                 }
@@ -296,8 +395,8 @@ private struct RhythmChart: View {
                   summary: "Three a week to three a day is typical") {
             Chart(slots) { slot in
                 BarMark(x: .value("Time", label(slot.hour)), y: .value("Movements", slot.count))
-                    .foregroundStyle(Theme.accent)
-                    .cornerRadius(4)
+                    .foregroundStyle(LinearGradient(colors: [Color(hex: 0x35A4C8), Color(hex: 0x213F95)], startPoint: .top, endPoint: .bottom))
+                    .cornerRadius(5)
             }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
         }
@@ -308,7 +407,7 @@ private struct RhythmChart: View {
     }
 }
 
-/// Swatches show the real color, so each row also carries its name and count.
+/// Bars wear the real color, so each row also carries its name and count.
 private struct ColorMix: View {
     var logs: [StoolLog]
 
@@ -316,17 +415,11 @@ private struct ColorMix: View {
         let counts = Dictionary(grouping: logs, by: \.color).mapValues(\.count)
         let rows = StoolColor.allCases.filter { counts[$0] != nil }.sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
         Card {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Color").font(.app(.headline))
+            VStack(alignment: .leading, spacing: 16) {
+                PanelTitle(text: "Color", note: "\(logs.count) stools")
                 ForEach(rows) { color in
-                    let count = counts[color] ?? 0
-                    HStack(spacing: 12) {
-                        Circle().fill(color.swatch).frame(width: 20, height: 20)
-                        Text(color.title).font(.app(.subheadline)).frame(width: 100, alignment: .leading)
-                        Bar(progress: Double(count) / Double(logs.count), tint: Theme.accent)
-                        Text("\(count)").font(.app(.subheadline)).monospacedDigit().foregroundStyle(.muted)
-                    }
-                    .accessibilityElement(children: .combine)
+                    let share = Double(counts[color] ?? 0) / Double(logs.count)
+                    SpectrumRow(name: color.title, progress: share, value: "\(Int((share * 100).rounded()))%", colors: [color.clay, color.swatch])
                 }
             }
         }

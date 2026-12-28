@@ -8,6 +8,9 @@ enum SampleData {
         d.profile.name = "Sam"
         d.profile.onboarded = true
         d.profile.age = 34
+        d.profile.fiberGroup = .men
+        d.profile.healthOn = true
+        d.profile.healthAll = true
         let calendar = Calendar.current
         func at(_ daysAgo: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             calendar.date(bySettingHour: hour, minute: minute, second: 0, of: Day.adding(-daysAgo, to: now)) ?? now
@@ -41,7 +44,21 @@ enum SampleData {
         d.medications = [med]
         for day in 0..<20 { d.doses.append(DoseLog(date: at(day, 8, 5), medicationID: med.id, slot: "08:00")) }
         d.doses.removeAll { $0.date > now }
+        for day in [0, 1, 2, 4, 5, 6] {
+            for task in ["fiber", "water", "sitz"] { d.planTicks.append(PlanTick(day: Day.key(Day.adding(-day, to: now)), taskID: task)) }
+        }
         return d
+    }
+
+    static func healthDays(now: Date = Date()) -> [HealthDay] {
+        (0..<30).reversed().map { day in
+            let age = Double(day)
+            var values: [HealthMetric: Double] = [.restingHeart: 61, .variability: 48, .caffeine: 140]
+            values[.sleep] = 7.6 - age * 0.05 + (day % 3 == 0 ? -0.7 : 0.3)
+            values[.steps] = 9200 - age * 120 + Double((day * 731) % 2400)
+            values[.exercise] = Double(18 + (day * 7) % 24)
+            return HealthDay(day: Day.key(Day.adding(-day, to: now)), values: values, symptoms: day % 9 == 4 ? ["Bloating"] : [])
+        }
     }
 }
 #endif

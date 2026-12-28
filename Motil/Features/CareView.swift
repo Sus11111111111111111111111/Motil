@@ -16,31 +16,28 @@ struct CareView: View {
     @State private var sheet: Sheet?
 
     var body: some View {
-        NavigationStack {
-            Page {
-                conditions
-                medicines
-                if !store.planTasks.isEmpty { plan }
-                SectionTitle(text: "Learn")
-                learnLinks
-                Text("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician.")
-                    .font(.app(.footnote)).foregroundStyle(.muted)
+        Page {
+            HStack(alignment: .bottom) {
+                PageHeader(title: "Care", detail: "Your plan, your medicines, your recovery")
+                Spacer(minLength: 8)
+                Menu {
+                    Button("Add condition", systemImage: "heart.text.square") { sheet = .addCondition }
+                    Button("Add medicine", systemImage: "pills") { sheet = .medication(nil) }
+                } label: { RoundSymbol(symbol: "plus") }
+                    .accessibilityLabel("Add")
             }
-            .navigationTitle("Care")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Add condition", systemImage: "heart.text.square") { sheet = .addCondition }
-                        Button("Add medicine", systemImage: "pills") { sheet = .medication(nil) }
-                    } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Add")
-                }
-            }
-            .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .addCondition: AddConditionView()
-                case .medication(let med): MedicationEditView(existing: med)
-                }
+            conditions
+            planSection
+            medicines
+            SectionTitle(text: "Learn")
+            learnLinks
+            Text("Motil offers general information, not a diagnosis or treatment. For anything new, severe or worrying, talk to a clinician.")
+                .font(.app(.footnote)).foregroundStyle(.muted)
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .addCondition: AddConditionView()
+            case .medication(let med): MedicationEditView(existing: med)
             }
         }
     }
@@ -50,8 +47,8 @@ struct CareView: View {
         if active.isEmpty {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Anything you're dealing with?").font(.app(.headline))
-                    Text("Add a condition to get a daily plan, medicine reminders and a recovery timeline.")
+                    PanelTitle(text: "Anything you're dealing with?")
+                    Text("Add a condition to get a plan made for it, a recovery timeline and medicine reminders.")
                         .font(.app(.subheadline)).foregroundStyle(.muted)
                     Button("Add condition") { sheet = .addCondition }.buttonStyle(QuietButtonStyle())
                 }
@@ -59,7 +56,7 @@ struct CareView: View {
         }
         ForEach(active) { condition in
             NavigationLink { ConditionView(conditionID: condition.id) } label: {
-                RecoveryCard(condition: condition, status: RecoveryEngine.status(condition, data: store.data), showsChevron: true)
+                RecoveryStrip(condition: condition, link: "Details")
             }
             .buttonStyle(.plain)
         }
@@ -79,28 +76,34 @@ struct CareView: View {
         ForEach(meds) { med in MedicationCard(med: med) { sheet = .medication(med) } }
     }
 
-    private var plan: some View {
-        let tasks = store.planTasks
-        let done = tasks.filter { store.isTicked($0) }.count
+    private var planSection: some View {
+        let plan = store.plan
+        let done = plan.steps.filter { store.isTicked($0) }.count
+        let cheer = Cheer.today(store.data)
         return VStack(alignment: .leading, spacing: Theme.gap) {
             SectionTitle(text: "Today's plan")
             Card {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(encouragement(done, tasks.count)).font(.app(.subheadline)).foregroundStyle(.muted)
-                    ForEach(tasks) { task in
-                        Button { store.toggleTask(task) } label: { TaskRow(task: task, done: store.isTicked(task)) }
-                            .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 18) {
+                    PanelTitle(text: cheer.title, note: "\(done) of \(plan.steps.count)")
+                    Text(cheer.body).font(.app(.subheadline)).foregroundStyle(.muted)
+                    WeekDots(days: Cheer.activeDays(store.data))
+                    ForEach(PlanMoment.allCases) { moment in
+                        let steps = plan.steps(at: moment)
+                        if !steps.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                MonoLabel(text: moment.title)
+                                ForEach(steps) { step in
+                                    Button { store.toggleTask(step) } label: { TaskRow(task: step, done: store.isTicked(step)) }.buttonStyle(.plain)
+                                }
+                            }
+                        }
                     }
+                    if done == plan.steps.count { Text("All done today. Your body has what it needs.").font(.app(.subheadline, .semibold)) }
+                    PlanNote(minor: plan.forMinor)
                 }
             }
             .sensoryFeedback(.success, trigger: done)
         }
-    }
-
-    private func encouragement(_ done: Int, _ total: Int) -> String {
-        if done == 0 { return "Pick one to start. Small steps add up." }
-        if done == total { return "All done today. Your body has what it needs to heal." }
-        return done * 2 >= total ? "More than halfway. Keep going." : "Good start. \(total - done) left."
     }
 
     private var learnLinks: some View {
@@ -120,76 +123,45 @@ struct CareView: View {
         HStack {
             Label(title, systemImage: symbol)
             Spacer()
-            Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted)
+            ArrowDot()
         }
         .contentShape(Rectangle())
     }
 }
 
-private struct TaskRow: View {
+/// Says what the plan is and isn't.
+struct PlanNote: View {
+    var minor: Bool
+    var body: some View {
+        Text(minor
+             ? "Follow this plan together with a parent or guardian, and show it to your doctor. Check with a doctor or pharmacist before any medicine, creams included."
+             : "This plan supports your treatment and doesn't replace it. If your clinician told you something different, follow them.")
+            .font(.app(.footnote)).foregroundStyle(.muted)
+    }
+}
+
+struct TaskRow: View {
     var task: CareTask
     var done: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.app(.title2))
-                .foregroundStyle(done ? Theme.good : Color.secondary)
+            ZStack {
+                Circle().fill(done ? AnyShapeStyle(LinearGradient(colors: Spectrum.deep, startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Theme.raised))
+                Circle().strokeBorder(done ? Color.clear : Theme.ink.opacity(0.18), lineWidth: 1.2)
+                if done { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+            }
+            .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).font(.app(.subheadline, .medium))
+                Text(task.title).font(.app(.subheadline, .semibold))
                 Text(task.detail).font(.app(.footnote)).foregroundStyle(.muted)
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(done ? .isSelected : [])
-    }
-}
-
-struct RecoveryCard: View {
-    var condition: UserCondition
-    var status: RecoveryStatus
-    var showsChevron = false
-
-    var body: some View {
-        AuraCard(aura: .amber) {
-            HStack(alignment: .center, spacing: 18) {
-                gauge
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(condition.displayName).font(.app(.subheadline, .medium)).foregroundStyle(.muted)
-                        Spacer()
-                        if showsChevron { Image(systemName: "chevron.right").font(.app(.footnote)).foregroundStyle(.muted) }
-                    }
-                    Text(status.headline).font(.app(.title3, .medium))
-                    if let stage = RecoveryEngine.stageTitle(condition, status: status) {
-                        Text("Stage: \(stage)").font(.app(.subheadline, .medium))
-                    }
-                    Text(status.message).font(.app(.subheadline)).foregroundStyle(.muted)
-                }
-                .multilineTextAlignment(.leading)
-            }
-        }
-    }
-
-    @ViewBuilder private var gauge: some View {
-        switch status.kind {
-        case .window(_, _, let progress, _):
-            Ring(progress: progress, tint: Theme.onLime, track: .white.opacity(0.45), lineWidth: 7) {
-                Text("Day \(Day.between(condition.startDate, Date()) + 1)").font(.app(.footnote, .semibold)).monospacedDigit()
-            }
-            .frame(width: 78, height: 78)
-        case .overdue:
-            Image(systemName: "stethoscope").font(.app(.title)).frame(width: 78, height: 78)
-        case .calm(let days, let best):
-            Ring(progress: best == 0 ? 0 : Double(days) / Double(best), tint: Theme.onLime, track: .white.opacity(0.45), lineWidth: 7) {
-                Text("\(days)").font(.app(.title2, .light)).monospacedDigit()
-            }
-            .frame(width: 78, height: 78)
-        case .none:
-            Image(systemName: "heart.text.square").font(.app(.title)).frame(width: 78, height: 78)
-        }
     }
 }
 
@@ -290,8 +262,15 @@ struct ConditionView: View {
             if let condition = store.data.conditions.first(where: { $0.id == conditionID }) {
                 let info = ConditionLibrary.info(for: condition)
                 let status = RecoveryEngine.status(condition, data: store.data)
-                Text(info.summary).foregroundStyle(.muted)
-                RecoveryCard(condition: condition, status: status)
+                Text(info.summary).foregroundStyle(.muted).padding(.horizontal, 6)
+                RecoveryStrip(condition: condition)
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        PanelTitle(text: "How it's going", note: status.trend.rawValue.lowercased())
+                        Text(status.message).font(.app(.subheadline)).foregroundStyle(.muted)
+                    }
+                }
+                if store.data.profile.isMinor { MinorNote(conditionID: condition.conditionID) }
                 timeline(condition, info, status)
                 StagesCard(condition: condition, setbacks: status.setbacks)
                 SectionTitle(text: "Medicines")
@@ -370,6 +349,24 @@ struct ConditionView: View {
     }
 }
 
+/// Extra care for people under 18.
+struct MinorNote: View {
+    var conditionID: String
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                PanelTitle(text: "If you're under 18")
+                Text("Timing here comes mostly from adults, so your doctor may expect something different. Go through this page with a parent or guardian.")
+                    .font(.app(.subheadline)).foregroundStyle(.muted)
+                if ["warts", "sti"].contains(conditionID) {
+                    Text("Please see a doctor about this one. If anyone has touched you in a way that felt wrong, it isn't your fault. Tell the doctor or an adult you trust.")
+                        .font(.app(.subheadline))
+                }
+            }
+        }
+    }
+}
+
 /// Recovery laid out step by step, with the likely current stage marked.
 private struct StagesCard: View {
     var condition: UserCondition
@@ -397,15 +394,23 @@ private struct StagesCard: View {
         let isNow = index == current
         let isPast = current.map { index < $0 } ?? false
         return HStack(alignment: .top, spacing: 14) {
-            Image(systemName: isPast ? "checkmark.circle.fill" : (isNow ? "largecircle.fill.circle" : (current == nil ? "\(index + 1).circle" : "circle")))
-                .font(.app(.title3))
-                .foregroundStyle(isNow || isPast || current == nil ? Theme.accent : Color.secondary)
+            ZStack {
+                Circle().fill(isPast ? AnyShapeStyle(LinearGradient(colors: Spectrum.deep, startPoint: .topLeading, endPoint: .bottomTrailing))
+                              : AnyShapeStyle(isNow ? Theme.ink : Theme.raised))
+                if isPast {
+                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                } else {
+                    Text("\(index + 1)").font(.mono(12, medium: true)).foregroundStyle(isNow ? Color.white : Theme.muted)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .accessibilityLabel(isPast ? "Done" : (isNow ? "Now" : "Step \(index + 1)"))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(stage.title).font(.app(.subheadline, .semibold))
                     Spacer()
                     if let day = stage.fromDay {
-                        Text(isNow ? "Now" : (day == 0 ? "Start" : "From day \(day + 1)")).font(.app(.footnote)).foregroundStyle(.muted)
+                        Text(isNow ? "Now" : (day == 0 ? "Start" : "Day \(day + 1)")).font(.mono(11, medium: isNow)).foregroundStyle(isNow ? Theme.ink : Theme.muted)
                     }
                 }
                 Text(stage.detail).font(.app(.footnote)).foregroundStyle(.muted)
@@ -451,7 +456,7 @@ struct AddConditionView: View {
     private func row(_ info: ConditionInfo) -> some View {
         Button { picked = info } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(info.name).foregroundStyle(Color.primary)
+                Text(info.name).foregroundStyle(Theme.ink)
                 Text(info.summary).font(.app(.footnote)).foregroundStyle(.muted)
             }
         }
@@ -506,7 +511,8 @@ struct MedicationEditView: View {
                     if !med.medicationID.isEmpty { TextField("Name on the label", text: $med.name) }
                     TextField("Dose and directions from your label", text: $med.instructions, axis: .vertical)
                 } footer: {
-                    Text("Motil never suggests a dose. Copy it from your label or prescription.")
+                    Text("Motil never suggests a dose. Copy it from your label or prescription."
+                        + (store.data.profile.isMinor ? " Under 18, check with a doctor or pharmacist first. Many labels are written for adults." : ""))
                 }
                 Section("Reminders") {
                     ForEach(med.times.indices, id: \.self) { index in

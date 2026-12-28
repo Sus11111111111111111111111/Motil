@@ -63,6 +63,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Daily reminders
 
+    private let nudges = [
+        "Small steps add up. A minute is enough.", "How is your plan going today?", "A quick check-in keeps your picture complete.",
+        "You've got this. One small step tonight.", "Missed a day? Today is a fine day to restart.",
+    ]
+
     /// Rebuilds the log reminder and medicine reminders from the current data.
     func refresh(_ data: AppData, now: Date = Date()) async {
         let pending = await center.pendingNotificationRequests().map(\.identifier)
@@ -80,7 +85,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                 guard let when = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day), when > now else { continue }
                 let days = streak.current
                 let upNext = offset == 0 || (offset == 1 && streak.loggedToday)
-                let body = upNext && days >= 2 ? "Log today to keep your \(days)-day streak." : "A quick check-in keeps your picture complete."
+                let body = upNext && days >= 2 ? "Log today to keep your \(days)-day streak." : nudges[offset % nudges.count]
                 let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: when)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
                 try? await center.add(UNNotificationRequest(identifier: "daily-\(offset)", content: content("Time to check in", body), trigger: trigger))

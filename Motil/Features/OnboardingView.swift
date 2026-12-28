@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
-    private enum Step: Int, CaseIterable { case welcome, about, conditions, medicines, timer, permissions }
+    private enum Step: Int, CaseIterable { case welcome, about, conditions, medicines, timer, permissions, plan }
 
     @Environment(AppStore.self) private var store
     @State private var step = Step.welcome
@@ -19,7 +19,7 @@ struct OnboardingView: View {
             if step != .welcome {
                 HStack(spacing: 14) {
                     Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Back")
-                    Bar(progress: Double(step.rawValue) / Double(Step.allCases.count - 1), tint: Theme.accent)
+                    Bar(progress: Double(step.rawValue) / Double(Step.allCases.count - 1), colors: Spectrum.sky)
                     Color.clear.frame(width: 44, height: 44)
                 }
                 .padding(.horizontal, 12)
@@ -29,17 +29,26 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
             }
-            Button(step == .permissions ? "Finish" : (step == .welcome ? "Get started" : "Continue")) {
-                if step == .permissions { store.finishOnboarding(profile: profile, conditionIDs: orderedPicks, medications: medications) } else { addOther(); move(1) }
+            Button(step == .plan ? "Start my plan" : (step == .welcome ? "Get started" : (step == .permissions ? "Make my plan" : "Continue"))) {
+                if step == .plan { profile.waterGoal = profile.suggestedWater; store.finishOnboarding(profile: profile, conditionIDs: orderedPicks, medications: medications) } else { addOther(); move(1) }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .padding(24)
+            // Sex sets the fiber goal, so it has to be answered.
+            .disabled(step == .about && profile.fiberGroup == .unspecified)
+            .opacity(step == .about && profile.fiberGroup == .unspecified ? 0.35 : 1)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
         }
         .foregroundStyle(Theme.ink)
-        .background(Theme.canvas.ignoresSafeArea())
+        .background { Backdrop() }
         #if DEBUG
         .onAppear {
-            if UserDefaults.standard.string(forKey: "screen") == "medicines" { picked = ["hemorrhoids"]; pickedMeds = ["povidone"]; step = .medicines }
+            switch UserDefaults.standard.string(forKey: "screen") {
+            case "medicines": picked = ["hemorrhoids"]; pickedMeds = ["povidone"]; step = .medicines
+            case "about": profile.age = 12; profile.fiberGroup = .women; step = .about
+            case "plan": profile.name = "Sam"; profile.age = 12; profile.fiberGroup = .women; picked = ["fissure-acute", "constipation"]; step = .plan
+            default: break
+            }
         }
         #endif
     }
@@ -70,6 +79,7 @@ struct OnboardingView: View {
         case .medicines: medicines
         case .timer: timer
         case .permissions: permissions
+        case .plan: plan
         }
     }
 
@@ -85,11 +95,11 @@ struct OnboardingView: View {
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            AuraCard(aura: .amber, padding: 36) { StoolArt(form: .smooth).frame(height: 170) }.padding(.top, 16)
-            heading("Know your gut", "Motil tracks what goes in, what comes out, and how it feels, so you can spot what helps.")
-            BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "Support while you heal"], symbol: "checkmark", tint: Theme.accent)
-            Text("Motil gives general information for adults. It doesn't diagnose or replace medical care. In an emergency, call your local emergency number.")
+        VStack(alignment: .leading, spacing: 20) {
+            Image("Gut").resizable().scaledToFit().frame(maxHeight: 360).frame(maxWidth: .infinity).padding(.top, -10).accessibilityHidden(true)
+            heading("Know your gut", "Motil tracks what goes in, what comes out, and how it feels, then builds a plan around you.")
+            BulletList(items: ["Shorter, easier bathroom visits", "A forecast built from what you eat", "A daily plan while you heal"], symbol: "checkmark", tint: Theme.good)
+            Text("For any age. Under 18, use it together with a parent or guardian. Motil gives general information and doesn't replace medical care. In an emergency, call your local emergency number.")
                 .font(.app(.footnote)).foregroundStyle(.muted)
         }
     }
@@ -98,17 +108,86 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 20) {
             heading("About you", "Age and sex set your fiber goal.")
             Card {
-                VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                     TextField("First name (optional)", text: $profile.name).textContentType(.givenName).frame(minHeight: 32)
                     Divider()
-                    Stepper("Age: \(profile.age)", value: $profile.age, in: 18...110)
+                    Text("Sex").font(.app(.headline))
+                    PillPicker(options: FiberGroup.choices.map { ($0, $0.title) }, selection: $profile.fiberGroup)
                     Divider()
-                    Picker("Sex", selection: $profile.fiberGroup) {
-                        ForEach(FiberGroup.allCases) { Text($0.title).tag($0) }
+                    Text("Age").font(.app(.headline))
+                    Picker("Age", selection: $profile.age) {
+                        ForEach(Profile.ages, id: \.self) { Text("\($0)").tag($0) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pickerStyle(.wheel)
+                    .frame(height: 120)
                 }
             }
+            if profile.isMinor {
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        PanelTitle(text: "Do this one together")
+                        Text("Ask a parent or guardian to set this up with you. Motil will use goals for your age and tell you to call a doctor sooner than it would an adult.")
+                            .font(.app(.subheadline)).foregroundStyle(.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The plan is built from the answers so far, exactly the way the Care page builds it.
+    private var plan: some View {
+        let chosen = orderedPicks.map { UserCondition(conditionID: $0, startDate: Date()) }
+        let plan = CarePlan.make(profile: profile, conditions: chosen)
+        let name = profile.name.trimmingCharacters(in: .whitespaces)
+        return VStack(alignment: .leading, spacing: 16) {
+            heading(name.isEmpty ? "Your plan is ready" : "\(name), your plan is ready",
+                    plan.goals.isEmpty ? "A few daily habits that keep most guts happy." : "Built from what you told us. Small steps, most days.")
+            ForEach(Array(plan.goals.enumerated()), id: \.element.id) { index, goal in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(goal.name).font(.app(.title2))
+                    Text(goal.outlook).font(.app(.subheadline, .semibold))
+                    if let focus = goal.focus {
+                        Text("First: \(focus.title.lowercased()). \(focus.detail)").font(.app(.subheadline, .medium))
+                    }
+                    if goal.needsClinician { Text("This one needs a clinician. The plan helps in between visits.").font(.app(.subheadline, .medium)) }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onWash([Wash.lagoon, .periwinkle, .rose][index % 3], radius: Theme.corner)
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 18) {
+                    PanelTitle(text: "Every day", note: "\(plan.steps.count) steps")
+                    ForEach(PlanMoment.allCases) { moment in
+                        let steps = plan.steps(at: moment)
+                        if !steps.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                MonoLabel(text: moment.title)
+                                ForEach(steps) { step in
+                                    HStack(alignment: .top, spacing: 14) {
+                                        Image(systemName: step.symbol).font(.system(size: 14, weight: .medium)).frame(width: 34, height: 34)
+                                            .background(Theme.raised, in: Circle())
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(step.title).font(.app(.subheadline, .semibold))
+                                            Text(step.detail).font(.app(.footnote)).foregroundStyle(.muted)
+                                        }
+                                    }
+                                    .accessibilityElement(children: .combine)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("One step counts").font(.app(.title3))
+                    Text("You don't have to do it all. Tick off what you manage, and Motil will cheer you on and keep track of what helps.")
+                        .font(.app(.subheadline)).foregroundStyle(.muted)
+                }
+            }
+            if profile.isMinor { ForEach(orderedPicks.filter { ["warts", "sti"].contains($0) }, id: \.self) { MinorNote(conditionID: $0) } }
+            PlanNote(minor: plan.forMinor)
         }
     }
 
@@ -150,6 +229,9 @@ struct OnboardingView: View {
                 ForEach(otherMeds, id: \.self) { name in
                     Chip(title: name, selected: true) { otherMeds.removeAll { $0 == name } }
                 }
+            }
+            if profile.isMinor {
+                Text("Under 18, check with a doctor or pharmacist before using any medicine, creams included.").font(.app(.footnote, .semibold))
             }
             Text("This only records what you already use. It isn't a suggestion to start anything. Add directions, start dates and reminders in Care.")
                 .font(.app(.footnote)).foregroundStyle(.muted)
@@ -195,11 +277,12 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Apple Health", systemImage: "heart.fill").font(.app(.headline))
                     if HealthService.isAllowedBySigning {
-                        Text("Reads heart rate to refine your strain estimate. Works best with an Apple Watch.").font(.app(.subheadline)).foregroundStyle(.muted)
-                        Button(profile.healthOn ? "Connected" : "Connect") {
+                        Text("Reads heart rate, sleep, steps, water, fiber and gut symptoms to show what goes with better days. You choose which ones on the next screen.").font(.app(.subheadline)).foregroundStyle(.muted)
+                        Button(profile.healthOn ? "Connected" : "Use Apple Health data") {
                             Task {
-                                healthProblem = await store.health.requestAccess()
+                                healthProblem = await store.health.requestAccess(everything: true)
                                 profile.healthOn = healthProblem == nil
+                                profile.healthAll = healthProblem == nil
                             }
                         }
                         .buttonStyle(QuietButtonStyle())
