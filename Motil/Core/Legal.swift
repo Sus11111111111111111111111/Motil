@@ -18,8 +18,8 @@ extension AppData {
 
 /// The terms and the privacy policy. Raise `version` when a change matters to people, and everyone is asked again.
 enum Legal {
-    static let version = 1
-    static var updated: Date { Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 12)) ?? Date() }
+    static let version = 2
+    static var updated: Date { Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 12)) ?? Date() }
 
     struct Section: Identifiable, Equatable {
         var title: String
@@ -133,12 +133,13 @@ enum Legal {
             tr("They're off unless you turn them on. Then Google Firebase tells us things like how often the app is opened, the device model and the region. They never include your logs. You can turn them off again in Settings."),
         ]),
         Section(title: tr("Where it is and who can see it"), text: [
-            tr("Your logs are on your device and in our online database at Google Firebase, which works for us. Each person can only reach their own logs."),
+            tr("Your logs are on your device and in our online database at Google Firebase, which works for us. The database is in Google's data centers in Dammam, Saudi Arabia. Each person can only reach their own logs."),
             tr("The person who runs Motil can technically open the database. That's only done when it's needed to fix a problem, answer your request or follow the law."),
             tr("We hand over data only when the law requires it."),
         ]),
         Section(title: tr("Outside Saudi Arabia"), text: [
-            tr("Google may store and process your data outside the Kingdom, including in the United States. Laws there can differ from Saudi law. Google's data protection terms apply. By agreeing, you agree to this transfer."),
+            tr("Your sign-in details may be handled outside the Kingdom, including in the United States: your email address, account number and sign-in records. So may usage statistics, if you turn them on."),
+            tr("Your logs are stored in Dammam, but Google may still handle some data elsewhere, for example for support or security. Laws there can differ from Saudi law. Google's data protection terms apply. By agreeing, you agree to this transfer."),
         ]),
         Section(title: tr("How long we keep it"), text: [
             tr("As long as you have an account. When you delete a log or your account, it's removed from the online database right away. Google can take up to 180 days to clear its backup copies."),

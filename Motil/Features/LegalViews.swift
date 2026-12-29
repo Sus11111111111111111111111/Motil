@@ -37,8 +37,8 @@ struct ConsentView: View {
                         CheckRow(guardian ? tr("I'm the parent or guardian, and I accept the terms of use for the person who will use Motil.")
                                  : tr("I'm 18 or older and accept the terms of use."), isOn: $terms)
                         Hairline()
-                        CheckRow(guardian ? tr("I agree that Motil keeps this person's health details on this device and online at Google Firebase, which may be outside Saudi Arabia, as the privacy policy explains.")
-                                 : tr("I agree that Motil keeps my health details on this device and online at Google Firebase, which may be outside Saudi Arabia, as the privacy policy explains."), isOn: $health)
+                        CheckRow(guardian ? tr("I agree that Motil keeps this person's health details on this device and online in Google Firebase's database in Dammam, and that sign-in details may be handled outside Saudi Arabia, as the privacy policy explains.")
+                                 : tr("I agree that Motil keeps my health details on this device and online in Google Firebase's database in Dammam, and that sign-in details may be handled outside Saudi Arabia, as the privacy policy explains."), isOn: $health)
                         Hairline()
                         CheckRow(tr("I understand that Motil isn't a doctor, doesn't diagnose or treat anything, and isn't for emergencies."), isOn: $notDoctor)
                     }
