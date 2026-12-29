@@ -13,8 +13,12 @@ service cloud.firestore {
           && ((data.keys().hasAll(['json']) && !data.keys().hasAny(['deleted']) && data.json is string && data.json.size() <= 100000)
             || (!data.keys().hasAny(['json']) && data.deleted == true));
       }
+      // Nothing can be stored before the address is confirmed. Reading and deleting stay open, so an account can always be emptied.
+      function isConfirmed() {
+        return request.auth.token.email_verified == true;
+      }
       allow read, delete: if isMine();
-      allow create, update: if isMine() && record.size() <= 400 && isRecord(request.resource.data);
+      allow create, update: if isMine() && isConfirmed() && record.size() <= 400 && isRecord(request.resource.data);
     }
   }
 }

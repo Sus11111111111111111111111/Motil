@@ -16,7 +16,7 @@ The IPA isn't signed for a device. Sign it with your own certificate, or let a t
 
 Download `GoogleService-Info.plist` from the Firebase console. On a Mac, put it in the `Motil` folder. For GitHub builds, paste its contents into a repository secret named `GOOGLE_SERVICE_INFO` (*Settings > Secrets and variables > Actions*). Git ignores the file. Without it the app still works, with Firebase off.
 
-Accounts need the Google and Email/Password providers turned on under *Authentication*, and the rules in `firestore.rules` published under *Firestore > Rules*. They let each person reach only their own records at `users/{uid}/records`. They also refuse anything that isn't shaped like one of the app's own records. Publish them again after every change to the file.
+Accounts need the Google and Email/Password providers turned on under *Authentication*, and the rules in `firestore.rules` published under *Firestore > Rules*. They let each person reach only their own records at `users/{uid}/records`, and store them only once their email is confirmed. They also refuse anything that isn't shaped like one of the app's own records. Publish them again after every change to the file.
 
 ## Layout
 
@@ -30,7 +30,7 @@ Accounts need the Google and Email/Password providers turned on under *Authentic
 
 ## Accounts
 
-With the Firebase config in place, people have to sign in before they can use the app: with Google, or with an email and password. Signing in needs a connection once. Settings has *Change email* and *Reset password*, which both work through a link by email, and *Delete my account*, which removes everything stored online. A copy built without the config has no accounts and opens straight away.
+With the Firebase config in place, people have to sign in before they can use the app: with Google, or with an email and password. A new email account has to open a link in its inbox first, and nothing is stored online before that. Signing in needs a connection once. Settings has *Change email* and *Reset password*, which both work through a link by email, and *Delete my account*, which removes everything stored online. A copy built without the config has no accounts and opens straight away.
 
 ## Languages
 

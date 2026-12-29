@@ -158,10 +158,6 @@ struct SettingsView: View {
                 ValueRow(store.cloud.usesPassword ? tr("Email") : tr("Google"), store.cloud.email ?? tr("Signed in"))
                 if let accountResult { NoteRow(note: accountResult) }
                 if store.cloud.usesPassword {
-                    if !store.cloud.isEmailConfirmed {
-                        Hairline()
-                        ActionRow(tr("Confirm your email"), icon: "badge-check") { confirmEmail() }
-                    }
                     Hairline()
                     ActionRow(tr("Change email"), icon: "mail") { changingEmail = true }
                     Hairline()
@@ -223,14 +219,6 @@ struct SettingsView: View {
         let email = store.cloud.email ?? ""
         Task {
             let problem = await store.cloud.resetPassword(email: email)
-            accountResult = problem.map { Note(text: $0) } ?? Note(text: tr("Link sent to \(email). Look in your spam folder too."), isGood: true)
-        }
-    }
-
-    private func confirmEmail() {
-        let email = store.cloud.email ?? ""
-        Task {
-            let problem = await store.cloud.confirmEmail()
             accountResult = problem.map { Note(text: $0) } ?? Note(text: tr("Link sent to \(email). Look in your spam folder too."), isGood: true)
         }
     }

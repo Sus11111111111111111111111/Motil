@@ -38,6 +38,7 @@ struct RootView: View {
         case "babyguide":
             if let baby = store.data.baby, let info = BabyLibrary.everything.first(where: { $0.id == "baby-rash" }) { NavigationStack { GuideView(info: info, months: baby.months()) } }
         case "login": LoginView()
+        case "confirmemail": ConfirmEmailView()
         case "consent": ConsentView()
         case "lock": LockCover(isLocked: true)
         case "terms": LegalSheet(document: .terms)
@@ -60,6 +61,8 @@ struct RootView: View {
             ConsentView()
         } else if store.cloud.needsLogin {
             if store.cloud.hasChecked { LoginView() } else { Backdrop() }
+        } else if store.cloud.needsConfirmation {
+            ConfirmEmailView()
         } else if store.cloud.isLoading && !store.data.isBabyMode && !store.data.profile.onboarded {
             // Someone who already has logs shouldn't be asked to set up again.
             VStack(spacing: 16) {

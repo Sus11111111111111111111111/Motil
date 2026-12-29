@@ -9,7 +9,12 @@ import Observation
 @MainActor
 @Observable
 final class CloudSync {
-    enum Status: Equatable { case signedOut, syncing, upToDate, problem(String) }
+    enum Status: Equatable {
+        case signedOut
+        /// Signed in, but the link in the email wasn't opened yet. Nothing goes online until then.
+        case unconfirmed
+        case syncing, upToDate, problem(String)
+    }
 
     private(set) var status = Status.signedOut
     private(set) var email: String?
@@ -22,7 +27,8 @@ final class CloudSync {
     private(set) var foundOtherLogs = false
     /// Signed in with an email and password, not only with Google.
     private(set) var usesPassword = false
-    private(set) var isEmailConfirmed = true
+    /// When this device last asked for a confirmation link.
+    private(set) var linkSent: Date?
     /// Why the sign-in page is back, if it wasn't the person's own choice.
     private(set) var signedOutNote: String?
 
@@ -36,6 +42,8 @@ final class CloudSync {
         #endif
         return Self.isAvailable && !isSignedIn
     }
+
+    var needsConfirmation: Bool { status == .unconfirmed }
 
     /// Set by the store: the current data, and a way to save merged data. Saving returns false if it failed.
     @ObservationIgnored var read: () -> AppData? = { nil }
@@ -97,8 +105,8 @@ final class CloudSync {
         }
         return await enter(email, password) {
             let result = try await Auth.auth().createUser(withEmail: $0, password: $1)
-            // A wrong address would make it impossible to reset the password later, so this asks to confirm it.
-            try? await result.user.sendEmailVerification()
+            // If this fails, the next page offers to send it again.
+            if (try? await result.user.sendEmailVerification()) != nil { self.linkSent = Date() }
         }
     }
 
@@ -152,11 +160,13 @@ final class CloudSync {
         }
     }
 
-    func confirmEmail() async -> String? {
+    /// Sends the link that proves the address belongs to the person who typed it.
+    func sendConfirmation() async -> String? {
         guard AppDelegate.canStartFirebase, let user = Auth.auth().currentUser else { return tr("Sign in again first.") }
         do {
             Auth.auth().languageCode = Language.current.rawValue
             try await user.sendEmailVerification()
+            linkSent = Date()
             return nil
         } catch {
             return Self.explainLogin(error)
@@ -171,6 +181,7 @@ final class CloudSync {
         isSigningOut = false
         foundOtherLogs = false
         signedOutNote = nil
+        linkSent = nil
         email = nil
         status = .signedOut
     }
@@ -213,6 +224,7 @@ final class CloudSync {
         forget()
         Self.owner = nil
         signedOutNote = nil
+        linkSent = nil
         email = nil
         status = .signedOut
         return nil
@@ -254,7 +266,6 @@ final class CloudSync {
 
     private func adopt(_ user: User) {
         email = user.email
-        isEmailConfirmed = user.isEmailVerified
         usesPassword = user.providerData.contains { $0.providerID == "password" }
     }
 
@@ -267,17 +278,24 @@ final class CloudSync {
                 guard let self, user == nil, self.isSignedIn, !self.isSigningOut else { return }
                 self.stop()
                 self.email = nil
+                self.linkSent = nil
                 self.signedOutNote = tr("Your email or password was changed, so please sign in again. Your logs are still here.")
                 self.status = .signedOut
             }
         }
     }
 
-    /// Asks the server for the latest email and whether the sign-in still counts.
+    /// Asks the server for the latest email, whether it was confirmed, and whether the sign-in still counts.
     func refreshAccount() async {
         guard AppDelegate.canStartFirebase, isSignedIn, let user = Auth.auth().currentUser else { return }
         try? await user.reload()
-        if let user = Auth.auth().currentUser { adopt(user) }
+        guard let user = Auth.auth().currentUser else { return }
+        adopt(user)
+        guard needsConfirmation, user.isEmailVerified else { return }
+        // The database rules look at the token, and the old one still says the address isn't confirmed.
+        guard (try? await user.getIDToken(forcingRefresh: true)) != nil, needsConfirmation else { return }
+        linkSent = nil
+        start()
     }
 
     #if DEBUG
@@ -285,6 +303,7 @@ final class CloudSync {
     func pretendToBeSignedIn() {
         email = "sam@example.com"
         usesPassword = true
+        linkSent = Date()
         status = .upToDate
     }
     #endif
@@ -311,11 +330,15 @@ final class CloudSync {
             foundOtherLogs = true
             return
         }
-        Self.owner = user.uid
         watch()
+        adopt(user)
+        guard user.isEmailVerified else {
+            status = .unconfirmed
+            return
+        }
+        Self.owner = user.uid
         let state = SyncState.resume(Self.load(), user: user.uid, home: Self.home)
         self.state = state
-        adopt(user)
         status = .syncing
         if state.newest == nil { waitForFirstCopy() }
         var query: Query = collection(user.uid)

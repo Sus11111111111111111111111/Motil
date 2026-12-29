@@ -170,6 +170,100 @@ struct PasswordField: View {
     }
 }
 
+/// Shown after signing up with an email, until the link in the inbox was opened. Proves the address is right and really theirs.
+struct ConfirmEmailView: View {
+    @Environment(AppStore.self) private var store
+    @State private var note: Note?
+    @State private var isWorking = false
+    @State private var changingEmail = false
+    @State private var deletingAccount = false
+
+    private var email: String { store.cloud.email ?? "" }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                GutPicture(figure: .adult, showsLabel: false).frame(maxHeight: 230).frame(maxWidth: .infinity).padding(.top, -10)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tr("Confirm your email")).font(.app(.largeTitle, .regular)).accessibilityAddTraits(.isHeader)
+                    Text(store.cloud.linkSent == nil ? tr("We'll email you a link. Open it, then come back here.") : tr("We emailed you a link. Open it, then come back here."))
+                        .foregroundStyle(.muted)
+                }
+                LanguagePicker()
+                RowGroup(note: tr("Can't find it? Look in your spam folder. Your logs only go online after you open the link.")) {
+                    ValueRow(tr("Email"), email)
+                }
+                if let note { NoteRow(note: note).padding(.horizontal, 6) }
+                VStack(spacing: 10) {
+                    if store.cloud.linkSent == nil {
+                        Button(isWorking ? tr("One moment") : tr("Send the link")) { send() }.buttonStyle(PrimaryButtonStyle()).disabled(isWorking)
+                    } else {
+                        Button(isWorking ? tr("One moment") : tr("I opened the link")) { check() }.buttonStyle(PrimaryButtonStyle()).disabled(isWorking)
+                        TimelineView(.periodic(from: .now, by: 1)) { time in
+                            let wait = secondsToWait(at: time.date)
+                            Button(wait > 0 ? tr("Send again in \(wait) s") : tr("Send it again")) { send() }
+                                .buttonStyle(QuietButtonStyle())
+                                .disabled(wait > 0 || isWorking)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                RowGroup {
+                    ActionRow(tr("Change email"), icon: "mail") { changingEmail = true }
+                    Hairline()
+                    ActionRow(tr("Sign out"), icon: "log-out") { store.cloud.signOut() }
+                    Hairline()
+                    ActionRow(tr("Delete my account"), icon: "trash-2", tint: Theme.bad) { deletingAccount = true }
+                }
+            }
+            .padding(24)
+            .readableWidth(520)
+        }
+        .debugAnchor()
+        .foregroundStyle(Theme.ink)
+        .background { Backdrop() }
+        .sheet(isPresented: $changingEmail) { ChangeEmailView().panelSheet() }
+        .sheet(isPresented: $deletingAccount) { DeleteAccountView().panelSheet() }
+        // The link may be opened on another device, so this looks by itself too.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled && !isWorking { await store.cloud.refreshAccount() }
+            }
+        }
+    }
+
+    /// Firebase blocks people who ask for many emails in a row.
+    private func secondsToWait(at now: Date) -> Int {
+        guard let sent = store.cloud.linkSent else { return 0 }
+        return min(60, max(0, Int((60 - now.timeIntervalSince(sent)).rounded(.up))))
+    }
+
+    private func send() {
+        run {
+            if let problem = await store.cloud.sendConfirmation() { return Note(text: problem) }
+            return Note(text: tr("Link sent to \(email). Look in your spam folder too."), isGood: true)
+        }
+    }
+
+    private func check() {
+        run {
+            await store.cloud.refreshAccount()
+            return store.cloud.needsConfirmation ? Note(text: tr("It isn't confirmed yet. Open the link in the email first, and check your connection.")) : nil
+        }
+    }
+
+    private func run(_ step: @escaping () async -> Note?) {
+        guard !isWorking else { return }
+        note = nil
+        isWorking = true
+        Task {
+            note = await step()
+            isWorking = false
+        }
+    }
+}
+
 /// Changes the address people sign in with. Firebase only switches once the link in the new inbox was opened.
 struct ChangeEmailView: View {
     @Environment(AppStore.self) private var store
